@@ -62,10 +62,15 @@
     return UI.shout(text);
   }
 
-  function chapterEvidence() {
-    var ch = DM.chapters[St.s.chapter];
-    var list = [];
-    if (ch && ch.evidence) Object.keys(ch.evidence).forEach(function (id) { if (St.hasEv(id)) list.push({ id: id, ev: ch.evidence[id] }); });
+  // 出示用的证据：本章已持有的证据；若答案是前面章节的证据，那一章已持有的证据也一并列出（不单独暴露答案）
+  function chapterEvidence(def) {
+    var chs = [St.s.chapter], list = [];
+    var ans = def && typeof def.answer === 'string' ? def.answer : null;
+    if (ans) for (var c in DM.chapters) { var e0 = DM.chapters[c].evidence; if (e0 && e0[ans] && chs.indexOf(c) < 0) chs.push(c); }
+    chs.forEach(function (cid) {
+      var ch = DM.chapters[cid];
+      if (ch && ch.evidence) Object.keys(ch.evidence).forEach(function (id) { if (St.hasEv(id)) list.push({ id: id, ev: ch.evidence[id] }); });
+    });
     return list;
   }
   function evDesc(id, ev) { return St.s.evUpd[id] || ev.desc; }
@@ -216,7 +221,7 @@
       var foot = el('div', 'g-foot', p);
       var go = el('button', 'btn gold', foot, '出示'); go.disabled = true;
       var sel = null, rows = [], over = false;
-      var evs = chapterEvidence();
+      var evs = chapterEvidence(def);
       evs.forEach(function (it) {
         var r = el('div', 'ev-item', list);
         r.appendChild(Core.canvasFrom(Core.art.icon(it.ev.icon)));

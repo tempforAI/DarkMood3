@@ -64,7 +64,24 @@
       }
       var S = K.surface(K.DW, K.DH, q.s, false);
       S.g.fillStyle = '#000'; S.g.fillRect(0, 0, K.DW, K.DH);
-      if (def && def.draw) {
+      if (def && def.draw && v === 'mirror') {
+        // 水平镜像版（审判全景的另一半用）：画面镜像，但文字保持可读——在镜像坐标里把每段文字再翻回来，并交换左右对齐
+        var G = S.g, oF = G.fillText, oS = G.strokeText;
+        var flipText = function (orig) {
+          return function (t, x, y, mw) {
+            var al = G.textAlign, sw = { left: 'right', right: 'left', start: 'end', end: 'start' }[al];
+            G.save(); G.translate(x, y); G.scale(-1, 1); if (sw) G.textAlign = sw;
+            if (mw === undefined) orig.call(G, t, 0, 0); else orig.call(G, t, 0, 0, mw);
+            G.restore();
+          };
+        };
+        G.fillText = flipText(oF); G.strokeText = flipText(oS);
+        G.save(); G.translate(K.DW, 0); G.scale(-1, 1);
+        def.draw(G, { s: S.s, model: q.model, tex: q.tex, light: q.light }, '');
+        G.restore();
+        G.fillText = oF; G.strokeText = oS;
+        try { delete G.fillText; delete G.strokeText; } catch (e) { /* ignore */ }
+      } else if (def && def.draw) {
         S.g.save(); def.draw(S.g, { s: S.s, model: q.model, tex: q.tex, light: q.light }, v); S.g.restore();
       } else fallbackBg(S.g, id);
       K.noShadow(S.g);

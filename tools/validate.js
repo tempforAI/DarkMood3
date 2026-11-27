@@ -29,6 +29,18 @@ var WEATHER = ['rain', 'fog', 'embers', 'snow', 'blizzard', 'none'];
 var FILTERS = ['night', 'dark', 'sepia', 'red', 'cold', 'dusk', 'none'];
 var GAME_TYPES = ['debate', 'rebuttal', 'present', 'pick', 'keyword', 'logic', 'reconstruct', 'vote', 'frames', 'sequence'];
 
+// 载入全部章节供跨章证据查找（失败的跳过）
+var ALLCH = {}, ORDER = [];
+(function () {
+  var save = DM.registerChapter;
+  DM.registerChapter = function (c) { ALLCH[c.id] = c; };
+  var gd = {}; try { var oldG = DM.GAME; require(path.join(ROOT, 'js/data/game.js')); ORDER = (DM.GAME && DM.GAME.chapters) || []; } catch (e) {}
+  var d = path.join(ROOT, 'js/data/chapters');
+  fs.readdirSync(d).filter(function (f) { return /\.js$/.test(f); }).forEach(function (f) {
+    try { vm.runInThisContext(fs.readFileSync(path.join(d, f), 'utf8'), { filename: f }); } catch (e) {}
+  });
+  DM.registerChapter = save;
+})();
 var files = process.argv.slice(2);
 if (!files.length) {
   var dir = path.join(ROOT, 'js/data/chapters');
@@ -287,7 +299,13 @@ files.forEach(function (f) {
       if (k.indexOf(id + '_') !== 0) W(file, '证据 id 建议以 ' + id + '_ 开头: ' + k);
     });
     function hasLabel(l) { return parsed.labels[l] !== undefined; }
-    function hasEvidence(e) { return !!evid[e]; }
+    function hasEvidence(e) {
+      if (evid[e]) return true;
+      // 跨章：前面章节的证据（玩家已持有）也可用
+      var k = ORDER.indexOf(id);
+      for (var i = 0; i < k; i++) { var pc = ALLCH[ORDER[i]]; if (pc && pc.evidence && pc.evidence[e]) return true; }
+      return false;
+    }
     var ctx = { hasLabel: hasLabel, hasEvidence: hasEvidence, explore: ch.explore, games: ch.games, usedExplore: {}, usedGames: {} };
     if (!hasLabel(ch.start)) E(file, '入口标签不存在 ' + ch.start);
     var referenced = validateOps(file, parsed, ctx);

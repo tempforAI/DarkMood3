@@ -2849,7 +2849,8 @@
         if (C.l >= 2) { P(g, ['M', H.ew * 0.15, H.eyeY + H.eh * 0.6, 'L', H.ew * 0.5, H.eyeY + H.eh * 0.0, 'L', H.ew * 0.58, H.eyeY + H.eh * 0.05, 'L', H.ew * 0.23, H.eyeY + H.eh * 0.65, 'Z'], ex2, 1); g.fill(); }
         g.restore();
       }
-      lens(g, s); strokeW(g, fp.ln, 3.6 * u); lens(g, s); strokeW(g, fc, 2.2 * u);
+      if (o.rimless) { lens(g, s); strokeW(g, A(fp.ln, 0.35), 1.2 * u); lens(g, s); strokeW(g, A('#ffffff', 0.4), 0.8 * u); }   // 第三部：无框（只有镜片边缘的反光）
+      else { lens(g, s); strokeW(g, fp.ln, 3.6 * u * (o.thick ? 1.9 : 1)); lens(g, s); strokeW(g, fc, 2.2 * u * (o.thick ? 1.9 : 1)); }   // o.thick 第三部：粗框
       if (C.l >= 2) { g.save(); lens(g, s); g.clip(); lens(g, s); g.strokeStyle = A('#ffffff', 0.35); g.lineWidth = 1 * u; g.translate(0, 1.2 * u); g.stroke(); g.restore(); }
       // 镜腿
       var lx = cx + s * (H.ex + H.ew * (sh === 'round' ? 0.62 : 0.66)), ly = H.eyeY - H.eh * 0.12;
@@ -3583,6 +3584,771 @@
     void j;
   }
 
+  /* ====================== 第三部扩展（终点站审判，2005 北方半岛冬） ======================
+   * 只新增部件，不改动既有部件的外观：
+   *   服装 OUTFIT：railway（站长/站员/列车长制服，o.coat 长外套、o.stripes 袖章）、pastry（白色双排扣厨师服 + 围裙/面粉，o.apron/o.flour/o.scarfC）、
+   *          leather（皮夹克）、down_vest（羽绒背心 + 连帽衫）、parka_open（敞开的派克 + 连帽衫）、photo_vest（满是徽章的摄影马甲）、
+   *          puffer（羽绒服）、fur_suit（三件套 + 毛领大衣）、floral_cardigan（碎花开衫）、cloak（无形的深色斗篷）、hoodie
+   *   配件 ACC：train_clip（列车发夹）station_cap（站长/站员/列车长帽，o.stripes）toque（高厨师帽）walkie（对讲机/警用电台）
+   *          slr（单反相机，o.mode 'neck'|'sling'）glasses_hang（挂在胸前的老花镜）apron（围裙，o.flour）postcard_pocket（露出口袋的明信片）
+   *          lens_brush（胸袋里的吹气球与镜头刷）fluffy_earmuffs（毛绒耳罩）
+   *   道具 PROP：pocket_watch whisk rolling_pin script shoulder_cam laptop digicam hi8 envelope cake_box punch
+   *   手（hold 选项）：burn（手背烫疤）、fingerless:'#色'（半指手套）、dive:'#色'（潜水表）、mitten:'#色'（连指毛线手套）
+   *   面具 MASK.owl：夜枭面具（白褐羽毛、额前旧站徽）；面具形状固定，情绪只由眼孔的红光形状/强度与兜帽阴影表现
+   *   小人：ACC[k].spr / OUTFIT[k].spr / SPR_HOLD[k] 钩子，为新部件画简化版
+   */
+  var SPR_HOLD = {};
+  // 发型：蓬松的烫发（大妈卷）；披肩卷发 + 两侧短短的侧马尾（在 cast 里用 extras twin_tails 加短尾）
+  HAIR.perm = { vol: 0.2, w: 1.16, hl: 0.15, cap: 'tufts', wave: 1, bangs: { k: 'messy', n: [6, 9, 12], len: 0.34, part: 0.35, irr: 1.4 }, side: { k: 'sideburn' }, back: { k: 'spiky', len: -0.05 }, noFly: 1 };
+  HAIR.side_ups = { vol: 0.1, w: 1.07, wave: 1, bangs: { k: 'spiky', n: [6, 9, 11], len: 0.5, part: 0.15 }, side: { k: 'lock', len: 1.6, w: 0.2, n: 2, wave: 1 }, back: { k: 'wavy', len: 1.25, w: 1.9 }, extras: [{ k: 'twin_tails', len: 0.55 }] };
+  HC.parts.sprHold = SPR_HOLD;
+  function goldFill(C, g, y0, y1) { return C.l >= 1 ? K.lin(g, 0, y0, 0, y1, ['#fff2b8', '#d8a848', '#8a6018']) : '#d0a040'; }
+  // 小小的铁道徽（带翅膀的车轮）——不仿任何真实标志
+  function railEmblem(C, g, x, y, sz, u, c) {
+    var s, i;
+    c = c || '#d8b050';
+    for (s = -1; s <= 1; s += 2) {
+      g.beginPath(); g.moveTo(x + s * sz * 0.35, y - sz * 0.15);
+      g.quadraticCurveTo(x + s * sz * 1.2, y - sz * 0.6, x + s * sz * 1.55, y - sz * 0.35);
+      g.quadraticCurveTo(x + s * sz * 1.1, y - sz * 0.05, x + s * sz * 1.35, y + sz * 0.1);
+      g.quadraticCurveTo(x + s * sz * 0.9, y + sz * 0.15, x + s * sz * 0.35, y + sz * 0.2); g.closePath();
+      fillC(g, C.l >= 1 ? K.lin(g, 0, y - sz * 0.6, 0, y + sz * 0.2, ['#fff2b8', c, dk(c, 0.45)]) : c); strokeW(g, dk(c, 0.6), 0.8 * u);
+    }
+    circ(g, x, y, sz * 0.5); fillC(g, C.l >= 1 ? K.rad(g, x - sz * 0.15, y - sz * 0.15, 0, sz * 0.6, ['#fff6c8', c, dk(c, 0.4)]) : c); strokeW(g, dk(c, 0.6), 0.9 * u);
+    if (sz > 6) { g.strokeStyle = dk(c, 0.55); g.lineWidth = 0.8 * u; for (i = 0; i < 4; i++) { var a = i * PI / 4; g.beginPath(); g.moveTo(x - Math.cos(a) * sz * 0.38, y - Math.sin(a) * sz * 0.38); g.lineTo(x + Math.cos(a) * sz * 0.38, y + Math.sin(a) * sz * 0.38); g.stroke(); } circ(g, x, y, sz * 0.13); fillC(g, dk(c, 0.5)); }
+  }
+  // 面粉：随机白色粉痕（在当前裁剪内）
+  function flourDust(C, g, x0, y0, w, h, seed, k) {
+    var rn = K.rng(seed), n = K.byModel(C.q, 10, 22, 36), i;
+    for (i = 0; i < n * (k || 1); i++) {
+      var x = x0 + rn() * w, y = y0 + rn() * h, rr = (2.5 + rn() * 6) * (w / 300) * (rn() < 0.15 ? 2.2 : 1);
+      if (C.l >= 1) { g.fillStyle = K.rad(g, x, y, 0, rr, [A('#ffffff', 0.55), A('#ffffff', 0)]); g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+      else { ell(g, x, y, rr * 0.6, rr * 0.4, rn() * 3); fillC(g, A('#ffffff', 0.4)); }
+    }
+  }
+  /* ---------- 内搭：连帽衫 ---------- */
+  function hoodieBack(C, g, H, B, c) {
+    var r = B.r, u = B.u * C.lw, p = pal(c);
+    piece(C, g, { f: function (g2) { ell(g2, B.cx, B.ny - r * 0.04, B.nw * 2.8, r * 0.17); }, fill: p.s, tex: C.t > 0 ? clothTex(p.s, 'cotton') : null,
+      sh: function (g2) { ell(g2, B.cx, B.ny - r * 0.07, B.nw * 1.75, r * 0.09); fillC(g2, A(p.d, 0.75)); if (C.l >= 1) { ell(g2, B.cx - B.nw * 1.4, B.ny - r * 0.12, B.nw * 0.9, r * 0.05, -0.2); fillC(g2, A(p.l, 0.3)); } }, ln: p.ln, lw: 1.2 * u, ow: 2.2 * u });
+  }
+  function hoodieFront(C, g, H, B, c, o) {
+    o = o || {};
+    var r = B.r, u = B.u * C.lw, cx = B.cx, nw = B.nw, ny = B.ny, p = pal(c), s;
+    top(C, g, B, c, { tex: 'cotton', nl: { y: ny + r * 0.06 } });
+    // 帽兜前缘（绕颈一圈的厚边）
+    piece(C, g, { f: function (g2) { sym(g2, cx, [0, ny + r * 0.07], [[nw * 0.6, ny + r * 0.07, nw * 1.0, ny - r * 0.01, nw * 1.05, ny - r * 0.07], [nw * 1.75, ny - r * 0.09], [nw * 2.4, ny - r * 0.02, nw * 1.7, ny + r * 0.17, 0, ny + r * 0.19]]); },
+      fill: p.b, tex: C.t > 0 ? clothTex(p.b, 'cotton') : null, sh: function (g2) { g2.fillStyle = A(p.s, 0.55); g2.fillRect(cx + nw * 0.2, ny - r * 0.2, r, r * 0.5); g2.fillStyle = K.lin(g2, 0, ny - r * 0.08, 0, ny + r * 0.18, [A(p.l, C.l >= 1 ? 0.3 : 0.1), A(p.d, 0.3)]); g2.fillRect(cx - r, ny - r * 0.1, r * 2, r * 0.3);
+        if (C.m >= 1) { g2.beginPath(); g2.moveTo(cx - nw * 1.6, ny - r * 0.06); g2.quadraticCurveTo(cx, ny + r * 0.22, cx + nw * 1.6, ny - r * 0.06); strokeW(g2, A(p.ln, 0.4), 1 * u); } }, ln: p.ln, lw: 1.2 * u, ow: 2 * u });
+    if (o.strings === false) return;
+    var sc = o.stringC || K.mix(c, '#ffffff', 0.55);
+    for (s = -1; s <= 1; s += 2) {
+      var x0 = cx + s * nw * 0.55, y0 = ny + r * 0.13, x1 = cx + s * nw * 0.7, y1 = ny + r * 0.52;
+      g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + s * r * 0.01, lerp(y0, y1, 0.5), x1, y1); strokeW(g, pal(sc).ln, 3.4 * u); g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + s * r * 0.01, lerp(y0, y1, 0.5), x1, y1); strokeW(g, sc, 2 * u);
+      rrect(g, x1 - r * 0.009, y1 - r * 0.005, r * 0.018, r * 0.04, r * 0.005); fillC(g, '#c8c8d0'); strokeW(g, '#40404a', 0.8 * u);
+      circ(g, x0, y0, r * 0.01); fillC(g, '#b8b8c0'); strokeW(g, '#40404a', 0.8 * u);
+    }
+  }
+  OUTFIT.hoodie = { draw: function (C, g, H, B, o) { hoodieFront(C, g, H, B, o.c, o); }, back: function (C, g, H, B, o) { hoodieBack(C, g, H, B, o.c); }, sprite: { legs: 'pants' } };
+  /* ---------- 无袖马甲（左右两片；vx 前开口，closed 时拉链） ---------- */
+  function vestPanels(C, g, H, B, o) {
+    var r = B.r, cx = B.cx, nw = B.nw, ny = B.ny, u = B.u * C.lw, s, inf = (o.inf || 0.03) * r;
+    var sw = B.sw + inf, shY = B.shY - inf * 0.35, aw = B.aw, bot = B.bot + 4, bw = B.bw + inf;
+    var npx = nw + r * 0.03 + inf * 0.2, npy = ny - r * (o.collar ? 0.1 : 0.06), vx = (o.vx || 0) * r, vy = ny + (o.vy || 0.3) * r;
+    function panel(sd) {
+      return function (g2) {
+        P(g2, ['M', npx, npy, 'C', npx + r * 0.07, ny - r * 0.01, sw * 0.52, shY - r * 0.04, sw * 0.84, shY + r * 0.005,
+          'C', sw * 0.83, shY + r * 0.12, sw - aw * 0.88, shY + r * 0.25, sw - aw * 0.9, shY + r * 0.34,
+          'C', sw - aw * 0.93, shY + r * 0.6, bw - aw * 1.0, bot - r * 0.3, bw - aw * 1.0, bot,
+          'L', vx, bot, 'L', vx, vy, 'C', vx + r * 0.02, lerp(vy, npy, 0.5), npx - r * 0.06, npy + r * 0.12, npx - r * 0.005, npy, 'Z'], cx, sd);
+      };
+    }
+    var res = null;
+    for (s = -1; s <= 1; s += 2) res = garment(C, g, B, panel(s), o.c, { tex: o.tex || 'canvas', noArms: 1, sh: o.sh, inf: inf });
+    if (o.collar) for (s = -1; s <= 1; s += 2) {
+      (function (s) {
+        piece(C, g, { f: function (g2) { P(g2, ['M', npx - r * 0.005, npy + r * 0.005, 'C', npx - r * 0.01, npy - r * 0.07, npx + r * 0.03, npy - r * 0.1, npx + r * 0.1, npy - r * 0.105, 'L', npx + r * 0.14, npy + r * 0.02, 'C', npx + r * 0.07, npy + r * 0.07, vx + r * 0.03, npy + r * 0.1, vx, npy + r * 0.1, 'L', vx, npy - r * 0.02, 'Z'], cx, s); },
+          fill: res.b, sh: function (g2) { g2.fillStyle = A(res.s, s > 0 ? 0.6 : 0.25); g2.fillRect(cx - r, npy - r * 0.2, r * 2, r * 0.4); if (C.l >= 1) { g2.fillStyle = A(res.l, 0.3); g2.fillRect(cx - r, npy - r * 0.11, r * 2, r * 0.03); } }, ln: res.ln, lw: 1.2 * u, ow: 2 * u });
+      })(s);
+    }
+    if (o.zip) { g.beginPath(); g.moveTo(cx, npy + r * 0.08); g.lineTo(cx, bot); strokeW(g, res.ln, 1.6 * u);
+      if (C.m >= 1) { g.strokeStyle = A('#c8c8d0', 0.9); g.lineWidth = 1 * u; for (var i = 0; i < 40; i++) { var zy = npy + r * 0.1 + i * r * 0.03; if (zy > bot) break; g.beginPath(); g.moveTo(cx - r * 0.008, zy); g.lineTo(cx + r * 0.008, zy); g.stroke(); } }
+      rrect(g, cx - r * 0.013, npy + r * 0.1, r * 0.026, r * 0.055, r * 0.006); fillC(g, '#d8d8e0'); strokeW(g, '#40404a', 1 * u); }
+    return { p: res, npx: npx, npy: npy, vx: vx, vy: vy };
+  }
+  // 羽绒的横向绗缝（在衣物裁剪内）
+  function baffles(C, g2, B, p, y0, step, n, u) {
+    var r = B.r, i;
+    for (i = 0; i < n; i++) {
+      var y = y0 + i * step;
+      if (C.l >= 1) { g2.fillStyle = K.lin(g2, 0, y, 0, y + step, [A(p.l, 0.32), A(p.b, 0), A(p.s, 0.45)]); g2.fillRect(B.cx - B.sw * 2, y, B.sw * 4, step); }
+      g2.beginPath(); g2.moveTo(B.cx - B.sw * 1.6, y + step + r * 0.03); g2.quadraticCurveTo(B.cx, y + step - r * 0.03, B.cx + B.sw * 1.6, y + step + r * 0.03); strokeW(g2, A(p.d, 0.7), 1.5 * u);
+    }
+  }
+  /* ---------- 铁道制服 ---------- */
+  OUTFIT.railway = { draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw, c = o.c || '#1e2a48', s, gc = o.gold || '#d8b050';
+    top(C, g, B, o.c2 || '#ece8e0', { tex: 'shirt' });
+    collarShirt(C, g, B, o.c2 || '#ece8e0');
+    tie(C, g, B, 'tie', o.c3 || dk(c, 0.2), undefined, r * 0.6);
+    var J = o.coat ? jacket(C, g, H, B, { c: c, tex: 'wool', lapel: 'wide', lapW: 0.2, vy: 0.4, vx: 0.04, ox: 0.04, double: 1, buttons: 3, btnC: gc, inf: 0.06, drape: 1 })
+      : jacket(C, g, H, B, { c: c, tex: 'wool', lapel: 'notch', lapW: 0.17, vy: 0.48, vx: 0.01, buttons: 3, btnC: gc, pocket: 1, inf: 0.035 });
+    // 肩章
+    for (s = -1; s <= 1; s += 2) {
+      P(g, ['M', B.sw * 0.45, B.shY - r * 0.075, 'L', B.sw * 0.99, B.shY - r * 0.01, 'L', B.sw * 0.99, B.shY + r * 0.05, 'L', B.sw * 0.46, B.shY - r * 0.015, 'Z'], B.cx, s);
+      fillC(g, K.shade(c, s > 0 ? -0.15 : 0.08)); strokeW(g, J.p.ln, 1.2 * u);
+      if (o.stripes) { P(g, ['M', B.sw * 0.55, B.shY - r * 0.06, 'L', B.sw * 0.95, B.shY - r * 0.005], B.cx, s); strokeW(g, gc, r * 0.01); }
+      button(C, g, B.cx + s * B.sw * 0.52, B.shY - r * 0.045, r * 0.012, gc, u);
+      // 领章
+      railEmblem(C, g, B.cx + s * (B.nw + r * 0.12), B.ny + r * 0.14, r * 0.02, u, gc);
+    }
+    if (o.coat && C.m >= 1) for (s = -1; s <= 1; s += 2) { var px = B.cx + s * B.sw * 0.5, py = B.ny + r * 0.85; P(g, ['M', -r * 0.11, py, 'L', r * 0.11, py - r * 0.02], px, 1); strokeW(g, J.p.ln, 1.4 * u); }
+    if (o.worn && C.m >= 1) { g.save(); g.globalCompositeOperation = 'source-atop'; flourDust(C, g, B.cx - B.sw, B.ny, B.sw * 2, r, 'worn', 0.5); g.restore(); }
+  }, sprite: { legs: 'pants', front: 'v', coat: 0.35 } };
+  OUTFIT.railway.spr = function (C, g, S, o, cf, G) {
+    var r = S.r, u = S.u * C.lw, i, n = o.coat ? 3 : 3;
+    for (i = 0; i < n; i++) { var y = G.shY + r * (0.42 + i * 0.16); if (o.coat) { circ(g, G.cx - r * 0.07, y, r * 0.025); fillC(g, '#e0b850'); circ(g, G.cx + r * 0.07, y, r * 0.025); fillC(g, '#e0b850'); } else { circ(g, G.cx, y, r * 0.025); fillC(g, '#e0b850'); } }
+    void u;
+  };
+  /* ---------- 甜点师白衣 ---------- */
+  OUTFIT.pastry = { draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw, cx = B.cx, c = o.c || '#f4f2ee', p = pal(c), i, s;
+    garment(C, g, B, bodyPath(B, 0.025 * r, { y: B.ny + r * 0.02 }), c, { tex: 'cotton', drape: 1, inf: 0.025 * r });
+    // 双排扣前襟：左襟压右襟
+    g.beginPath(); g.moveTo(cx - B.nw * 0.95, B.ny + r * 0.0); g.bezierCurveTo(cx + r * 0.12, B.ny + r * 0.12, cx + r * 0.2, B.ny + r * 0.32, cx + r * 0.22, B.bot + 4); strokeW(g, p.ln, 1.5 * u);
+    if (C.l >= 1) { g.save(); g.translate(r * 0.012, 0); g.beginPath(); g.moveTo(cx - B.nw * 0.9, B.ny + r * 0.02); g.bezierCurveTo(cx + r * 0.13, B.ny + r * 0.14, cx + r * 0.21, B.ny + r * 0.34, cx + r * 0.23, B.bot + 4); strokeW(g, A(p.s, 0.6), r * 0.012); g.restore(); }
+    var bc = o.btnC || '#ebe6dc';
+    for (i = 0; i < 3; i++) { var by = B.ny + r * (0.3 + i * 0.2); if (by > B.bot - r * 0.02) break; button(C, g, cx - r * 0.08, by, r * 0.022, bc, u); button(C, g, cx + r * 0.33, by, r * 0.022, bc, u); }
+    collarBand(C, g, B, c, 0.1);
+    if (o.scarfC) tie(C, g, B, 'neckerchief', o.scarfC);
+    // 胸前刺绣名牌线
+    if (C.m >= 1 && o.name !== false) { g.beginPath(); g.moveTo(cx + B.sw * 0.36, B.ny + r * 0.36); g.lineTo(cx + B.sw * 0.62, B.ny + r * 0.35); strokeW(g, A(o.nameC || '#8a6a4a', 0.75), r * 0.008); }
+    if (o.apron) {
+      var ac = o.apron, ap = pal(ac), ay = B.ny + r * (o.apronY || 0.62), aw0 = r * 0.3, aw1 = B.bw * 0.92;
+      for (s = -1; s <= 1; s += 2) { g.beginPath(); g.moveTo(cx + s * aw0 * 0.86, ay + r * 0.01); g.lineTo(cx + s * B.nw * 1.15, B.ny + r * 0.03); strokeW(g, ap.ln, r * 0.03); g.beginPath(); g.moveTo(cx + s * aw0 * 0.86, ay + r * 0.01); g.lineTo(cx + s * B.nw * 1.15, B.ny + r * 0.03); strokeW(g, ap.b, r * 0.018); }
+      var af = function (g2) { sym(g2, cx, [0, ay], [[aw0, ay], [aw0 * 1.02, ay + r * 0.28], [aw1 * 0.98, ay + r * 0.34], [aw1, B.bot + 4], [0, B.bot + 4]]); };
+      piece(C, g, { f: af, fill: ap.b, tex: C.t > 0 ? clothTex(ap.b, 'canvas') : null, sh: function (g2) {
+        clothShade(C, g2, B, ap, { noArms: 1, noNeckShadow: 1, noFolds: 1, sa: 0.7 });
+        g2.fillStyle = A(ap.d, 0.45); g2.fillRect(cx - aw1 * 1.2, ay + r * 0.28, aw1 * 2.4, r * 0.06);
+        if (C.m >= 1) for (var k = -2; k <= 2; k++) fold(g2, cx + k * aw1 * 0.32, ay + r * 0.4, cx + k * aw1 * 0.36, B.bot, r * 0.01, r * 0.012, A(ap.s, 0.7));
+        if (C.m >= 1) { rrect(g2, cx - r * 0.13, ay + r * 0.08, r * 0.26, r * 0.13, r * 0.01); strokeW(g2, A(ap.ln, 0.7), 1.2 * u); }
+        if (o.flour) flourDust(C, g2, cx - aw1, ay, aw1 * 2, B.bot - ay, 'flour' + ac, o.flour);
+      }, ln: ap.ln, lw: 1.3 * u, ow: 2 * u });
+      // 腰带结
+      g.beginPath(); g.moveTo(cx - aw1, ay + r * 0.31); g.lineTo(cx + aw1, ay + r * 0.31); strokeW(g, ap.ln, r * 0.035); g.beginPath(); g.moveTo(cx - aw1, ay + r * 0.31); g.lineTo(cx + aw1, ay + r * 0.31); strokeW(g, K.shade(ac, -0.05), r * 0.022);
+    }
+    if (o.flourJ) { g.save(); g.globalCompositeOperation = 'source-atop'; flourDust(C, g, cx - B.sw * 1.1, B.ny + r * 0.3, B.sw * 0.6, r * 0.8, 'fj', 0.6); g.restore(); }
+  }, sprite: { legs: 'pants', legC: '#3a3a42', front: 'none', coat: 0.3 } };
+  OUTFIT.pastry.spr = function (C, g, S, o, cf, G) {
+    var r = S.r, u = S.u * C.lw;
+    if (o.apron) { var ap = pal(o.apron); rrect(g, G.cx - G.bw * 0.62, G.shY + r * 0.3, G.bw * 1.24, G.hipY - G.shY + r * 0.25, r * 0.03); fillC(g, ap.b); strokeW(g, ap.ln, 1 * u); }
+    for (var i = 0; i < 2; i++) { circ(g, G.cx - r * 0.07, G.shY + r * (0.15 + i * 0.13), r * 0.022); fillC(g, '#d8d2c8'); circ(g, G.cx + r * 0.12, G.shY + r * (0.15 + i * 0.13), r * 0.022); fillC(g, '#d8d2c8'); }
+    if (o.scarfC) { g.beginPath(); g.moveTo(G.cx - S.nw * 1.3, G.neckY); g.lineTo(G.cx + S.nw * 1.3, G.neckY); g.lineTo(G.cx, G.neckY + r * 0.13); g.closePath(); fillC(g, o.scarfC); }
+  };
+  /* ---------- 皮夹克 ---------- */
+  OUTFIT.leather = { draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw, cx = B.cx;
+    top(C, g, B, o.c2 || '#4a4a52', { tex: 'cotton', nl: { y: B.ny + r * 0.05 } });
+    var p2 = pal(o.c2 || '#4a4a52'); ell(g, cx, B.ny + r * 0.03, B.nw * 1.1, r * 0.05); g.save(); ell(g, cx, B.ny + r * 0.03, B.nw * 1.1, r * 0.05); g.clip(); fillC(g, p2.m); g.restore(); strokeW(g, p2.ln, 1.2 * u);
+    var J = jacket(C, g, H, B, { c: o.c || '#1a1a1e', tex: 'leather', lapel: 'notch', lapW: 0.22, vy: 0.44, vx: 0.12, ox: 0.2, buttons: 0, inf: 0.045, sheen: 1, sh: function (g2, p) {
+      if (C.l >= 1) { g2.save(); g2.globalCompositeOperation = 'lighter'; var hs = [[-0.62, 0.3], [-0.35, 0.55], [0.4, 0.4]], k;
+        for (k = 0; k < hs.length; k++) { var hx = cx + hs[k][0] * B.sw, hy = B.ny + hs[k][1] * r; g2.fillStyle = K.rad(g2, hx, hy, 0, r * 0.16, [A('#8890a8', k === 2 ? 0.12 : 0.28), A('#8890a8', 0)]); g2.fillRect(hx - r * 0.2, hy - r * 0.2, r * 0.4, r * 0.4); }
+        g2.restore(); }
+    } });
+    // 拉链（一侧前襟边）与斜插袋
+    if (C.m >= 1) { g.beginPath(); g.moveTo(cx - r * 0.135, B.ny + r * 0.5); g.lineTo(cx - r * 0.2, B.bot); strokeW(g, A('#a0a0a8', 0.8), 1.4 * u);
+      for (var s2 = -1; s2 <= 1; s2 += 2) { g.beginPath(); g.moveTo(cx + s2 * B.sw * 0.38, B.ny + r * 0.78); g.lineTo(cx + s2 * B.sw * 0.5, B.ny + r * 1.0); strokeW(g, J.p.ln, 1.6 * u); } }
+  }, sprite: { legs: 'pants', legC: '#2a2c34', front: 'v' } };
+  /* ---------- 羽绒背心 + 连帽衫 ---------- */
+  OUTFIT.down_vest = { draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw;
+    hoodieFront(C, g, H, B, o.c2 || '#3a3a40', { strings: false });
+    vestPanels(C, g, H, B, { c: o.c || '#b8382a', tex: 'cotton', inf: 0.06, vx: 0, vy: 0.1, collar: 1, zip: 1, sh: function (g2, p) { baffles(C, g2, B, p, B.ny + r * 0.06, r * 0.19, 6, u); } });
+  }, back: function (C, g, H, B, o) { hoodieBack(C, g, H, B, o.c2 || '#3a3a40'); }, sprite: { legs: 'pants', front: 'none' } };
+  OUTFIT.down_vest.spr = function (C, g, S, o, cf, G) {
+    var r = S.r, u = S.u * C.lw, i, p = pal(o.c || '#b8382a');
+    for (i = 0; i < 3; i++) { var y = G.shY + r * (0.2 + i * 0.17); g.beginPath(); g.moveTo(G.cx - G.bw * 0.9, y); g.lineTo(G.cx + G.bw * 0.9, y); strokeW(g, A(p.d, 0.7), 1 * u); }
+    g.beginPath(); g.moveTo(G.cx, G.neckY); g.lineTo(G.cx, G.hipY); strokeW(g, p.ln, 1 * u);
+  };
+  /* ---------- 敞开的派克 + 连帽衫 ---------- */
+  OUTFIT.parka_open = { draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw, s;
+    hoodieFront(C, g, H, B, o.c2 || '#6a6a72');
+    var J = jacket(C, g, H, B, { c: o.c || '#1c1c22', tex: 'canvas', lapel: 'stand', vy: 0.1, vx: 0.2, ox: 0.26, buttons: 0, inf: 0.075, drape: 1 });
+    for (s = -1; s <= 1; s += 2) {
+      // 两侧拉链边与带盖口袋
+      g.beginPath(); g.moveTo(B.cx + s * r * 0.2, B.ny + r * 0.12); g.quadraticCurveTo(B.cx + s * r * 0.24, B.ny + r * 0.7, B.cx + s * r * 0.26, B.bot); strokeW(g, A('#9a9aa4', 0.7), 1.3 * u);
+      if (C.m >= 1) { var px = B.cx + s * B.sw * 0.6, py = B.ny + r * 0.78; P(g, ['M', -r * 0.12, py, 'L', r * 0.12, py, 'L', r * 0.12, py + r * 0.06, 'L', -r * 0.12, py + r * 0.06, 'Z'], px, 1); fillC(g, K.shade(o.c || '#1c1c22', 0.08)); strokeW(g, J.p.ln, 1.2 * u); }
+    }
+  }, back: function (C, g, H, B, o) { hoodieBack(C, g, H, B, o.c2 || '#6a6a72'); }, sprite: { legs: 'pants', legC: '#2a2a30', front: 'v', coat: 0.3 } };
+  /* ---------- 摄影马甲（满是铁道徽章） ---------- */
+  OUTFIT.photo_vest = { draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw, cx = B.cx, s, i;
+    var ic = o.c2 || '#e0d8c8';
+    top(C, g, B, ic, { tex: 'knit', nl: { y: B.ny + r * 0.06 } }); collarTurtle(C, g, H, B, ic);
+    var V = vestPanels(C, g, H, B, { c: o.c || '#c03a32', tex: 'canvas', inf: 0.05, vx: 0.08, vy: 0.2, sh: function (g2, p) {
+      // 口袋
+      for (s = -1; s <= 1; s += 2) for (i = 0; i < 2; i++) {
+        var px = cx + s * B.sw * (0.32 + i * 0.0), py = B.ny + r * (0.4 + i * 0.42), pw = r * 0.2, ph = r * 0.22;
+        rrect(g2, px - pw / 2, py, pw, ph, r * 0.012); fillC(g2, A(p.s, 0.25)); strokeW(g2, A(p.ln, 0.8), 1.2 * u);
+        P(g2, ['M', -pw / 2, py, 'L', pw / 2, py, 'L', pw / 2, py + r * 0.06, 'L', -pw / 2, py + r * 0.06, 'Z'], px, 1); fillC(g2, A(p.l, C.l >= 1 ? 0.25 : 0.1)); strokeW(g2, A(p.ln, 0.8), 1.1 * u);
+        if (C.m >= 1) { g2.setLineDash && g2.setLineDash([2 * u, 2 * u]); rrect(g2, px - pw / 2 + r * 0.01, py + r * 0.01, pw - r * 0.02, ph - r * 0.02, r * 0.008); strokeW(g2, A(p.l, 0.5), 0.8 * u); g2.setLineDash && g2.setLineDash([]); }
+      }
+      // 徽章
+      var rn = K.rng('pins'), n = K.byModel(C.q, 10, 18, 26), cols = ['#f0c040', '#3a6ac0', '#f4f2ec', '#2a8a5a', '#e07a2a', '#c8c8d0', '#1a2a5a', '#d84a6a'];
+      for (i = 0; i < n; i++) {
+        var sx = rn() < 0.5 ? -1 : 1, bx = cx + sx * (r * 0.14 + rn() * B.sw * 0.52), by = B.ny + r * (0.1 + rn() * 1.05), pr = r * (0.022 + rn() * 0.018), pc = cols[i % cols.length], kd = i % 4;
+        if (Math.abs(bx - cx) > B.sw * 0.66 + (by - B.ny) * 0.05) continue;
+        if (kd === 0) { circ(g2, bx, by, pr); fillC(g2, C.l >= 1 ? K.rad(g2, bx - pr * 0.3, by - pr * 0.3, 0, pr * 1.2, [K.mix(pc, '#ffffff', 0.5), pc, dk(pc, 0.4)]) : pc); strokeW(g2, '#3a3020', 1 * u); circ(g2, bx, by, pr * 0.45); fillC(g2, dk(pc, 0.35)); }
+        else if (kd === 1) { P(g2, ['M', 0, by - pr * 1.1, 'L', pr, by - pr * 0.6, 'L', pr * 0.8, by + pr * 0.6, 'L', 0, by + pr * 1.1, 'L', -pr * 0.8, by + pr * 0.6, 'L', -pr, by - pr * 0.6, 'Z'], bx, 1); fillC(g2, pc); strokeW(g2, '#3a3020', 1 * u); }
+        else if (kd === 2) { rrect(g2, bx - pr * 1.3, by - pr * 0.6, pr * 2.6, pr * 1.2, pr * 0.3); fillC(g2, pc); strokeW(g2, '#3a3020', 1 * u); circ(g2, bx - pr * 0.7, by + pr * 0.55, pr * 0.3); fillC(g2, '#2a2a2a'); circ(g2, bx + pr * 0.7, by + pr * 0.55, pr * 0.3); fillC(g2, '#2a2a2a'); }
+        else { railEmblem(C, g2, bx, by, pr * 0.9, u, pc === '#f4f2ec' ? '#c8c8d0' : '#d8b050'); }
+        if (C.l >= 2) { circ(g2, bx - pr * 0.35, by - pr * 0.4, pr * 0.22); fillC(g2, A('#ffffff', 0.6)); }
+      }
+    } });
+    void V;
+  }, sprite: { legs: 'pants', legC: '#4a4a40', front: 'none' } };
+  OUTFIT.photo_vest.spr = function (C, g, S, o, cf, G) {
+    var r = S.r, rn = K.rng('spins'), cols = ['#f0c040', '#3a6ac0', '#f4f2ec', '#2a8a5a'], i;
+    g.fillStyle = o.c2 || '#e0d8c8'; g.fillRect(G.cx - r * 0.06, G.neckY, r * 0.12, G.hipY - G.neckY);
+    for (i = 0; i < 7; i++) { circ(g, G.cx + (rn() * 2 - 1) * G.bw * 0.75, G.shY + r * (0.15 + rn() * 0.55), r * 0.03); fillC(g, cols[i % 4]); }
+  };
+  /* ---------- 羽绒服 ---------- */
+  OUTFIT.puffer = { draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw;
+    innerTop(C, g, H, B, 'turtle', o.c2 || '#ffffff');
+    var J = jacket(C, g, H, B, { c: o.c || '#f08ab8', tex: 'cotton', lapel: 'stand', vy: 0.2, vx: 0.05, ox: 0.02, buttons: 0, inf: 0.1, sheen: 1, sh: function (g2, p) { baffles(C, g2, B, p, B.ny - r * 0.04, r * 0.18, 7, u); } });
+    g.beginPath(); g.moveTo(B.cx + r * 0.03, B.ny + r * 0.22); g.lineTo(B.cx + r * 0.02, B.bot); strokeW(g, J.p.ln, 1.6 * u);
+    rrect(g, B.cx + r * 0.015, B.ny + r * 0.2, r * 0.03, r * 0.065, r * 0.008); fillC(g, '#e8e8f0'); strokeW(g, '#60606a', 1 * u);
+    if (C.m >= 1) { circ(g, B.cx + B.sw * 0.55, B.ny + r * 0.26, r * 0.032); fillC(g, '#ffffff'); strokeW(g, J.p.ln, 1 * u); }
+  }, sprite: { legs: 'skirt', legC: '#3a3a4a', sock: '#2a2a34', shoe: '#f4f0ec', front: 'none', coat: 0.3 } };
+  OUTFIT.puffer.spr = function (C, g, S, o, cf, G) {
+    var r = S.r, u = S.u * C.lw, i, p = pal(o.c || '#f08ab8');
+    for (i = 0; i < 4; i++) { var y = G.shY + r * (0.1 + i * 0.16); g.beginPath(); g.moveTo(G.cx - G.bw * 1.2, y); g.quadraticCurveTo(G.cx, y - r * 0.03, G.cx + G.bw * 1.2, y); strokeW(g, A(p.d, 0.6), 1 * u); }
+  };
+  /* ---------- 三件套 + 毛领大衣 ---------- */
+  function furStrip(C, g, B, pts, w, c, seed) {
+    var r = B.r, u = B.u * C.lw, fp = pal(c), rn = K.rng(seed), n = pts.length / 2, i, L = [], R = [];
+    for (i = 0; i < n; i++) {
+      var x = pts[i * 2], y = pts[i * 2 + 1], j0 = Math.max(0, i - 1), j1 = Math.min(n - 1, i + 1), dx = pts[j1 * 2] - pts[j0 * 2], dy = pts[j1 * 2 + 1] - pts[j0 * 2 + 1], l = Math.sqrt(dx * dx + dy * dy) || 1;
+      var ww = w * (i === 0 || i === n - 1 ? 0.7 : 1) * (1 + rn.jit(0, 0.12));
+      L.push(x - dy / l * ww, y + dx / l * ww); R.push(x + dy / l * ww, y - dx / l * ww);
+    }
+    var f = function (g2) { var k; g2.beginPath(); g2.moveTo(L[0], L[1]); for (k = 1; k < n; k++) { var mx = (L[k * 2 - 2] + L[k * 2]) / 2, my = (L[k * 2 - 1] + L[k * 2 + 1]) / 2; g2.quadraticCurveTo(L[k * 2 - 2] + (rn() - 0.5) * w * 0.6, L[k * 2 - 1] + (rn() - 0.5) * w * 0.6, mx, my); g2.lineTo(L[k * 2], L[k * 2 + 1]); }
+      for (k = n - 1; k >= 0; k--) { g2.lineTo(R[k * 2] + (rn() - 0.5) * w * 0.35, R[k * 2 + 1] + (rn() - 0.5) * w * 0.35); } g2.closePath(); };
+    var rs = rn();
+    piece(C, g, { f: function (g2) { var keep = rn; rn = K.rng(seed + rs); f(g2); rn = keep; }, fill: fp.b, tex: C.t > 0 ? ['noise', { c1: fp.s, c2: fp.l, scale: 22, oct: 2, seed: 11 }, 26] : null,
+      sh: function (g2) { g2.fillStyle = A(fp.s, 0.5); g2.fillRect(B.cx + B.nw, B.ny - r * 0.4, r * 2, r * 2);
+        if (C.m >= 1) { g2.strokeStyle = A(fp.d, 0.5); g2.lineWidth = 1.1 * u; var rr = K.rng(seed + 'h'), k; for (k = 0; k < K.byModel(C.q, 20, 40, 70); k++) { var t = rr() * (n - 1), i0 = Math.floor(t), fx = lerp(pts[i0 * 2], pts[Math.min(n - 1, i0 + 1) * 2], t - i0) + (rr() - 0.5) * w * 1.6, fy = lerp(pts[i0 * 2 + 1], pts[Math.min(n - 1, i0 + 1) * 2 + 1], t - i0) + (rr() - 0.5) * w * 1.6; g2.beginPath(); g2.moveTo(fx, fy); g2.lineTo(fx + (rr() - 0.5) * r * 0.03, fy + r * 0.03); g2.stroke(); } }
+        if (C.l >= 1) { g2.fillStyle = K.lin(g2, B.cx - B.sw, 0, B.cx + B.sw, 0, [A(fp.l, 0.35), A(fp.b, 0), A(fp.d, 0.35)]); g2.fillRect(B.cx - B.sw * 2, B.ny - r * 0.5, B.sw * 4, r * 2); } },
+      ln: fp.ln, lw: 1.1 * u, ow: 2 * u });
+  }
+  OUTFIT.fur_suit = { draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw, cx = B.cx, s, c = o.c || '#a8865a', cc = o.c4 || '#4a3a2c', fc = o.fur || '#d8ccb4';
+    top(C, g, B, o.c2 || '#f0ece0', { tex: 'shirt' }); collarShirt(C, g, B, o.c2 || '#f0ece0');
+    tie(C, g, B, 'tie', o.c3 || '#7a2a2a', undefined, r * 0.6);
+    vest(C, g, B, c, { vy: 0.36, btnC: dk(c, 0.45) });
+    jacket(C, g, H, B, { c: c, tex: 'tweed', lapel: 'notch', lapW: 0.17, vy: 0.5, vx: 0.15, ox: 0.24, buttons: 0, inf: 0.035, pocket: 1, pocketSq: o.c3 || '#7a2a2a' });
+    // 大衣（披着，前襟大开）
+    var J = jacket(C, g, H, B, { c: cc, tex: 'wool', lapel: 'none', vy: 0.12, vx: 0.36, ox: 0.5, buttons: 0, inf: 0.1, drape: 1 });
+    // 毛领：从颈后绕到两侧前襟
+    for (s = -1; s <= 1; s += 2) {
+      var pts = [cx + s * B.nw * 0.6, B.ny - r * 0.1, cx + s * B.nw * 1.7, B.ny - r * 0.1, cx + s * B.nw * 2.6, B.ny + r * 0.05, cx + s * r * 0.4, B.ny + r * 0.3, cx + s * r * 0.4, B.ny + r * 0.62, cx + s * r * 0.42, B.ny + r * 0.9];
+      furStrip(C, g, B, pts, r * 0.085, fc, 'fur' + s);
+    }
+    void J;
+  }, sprite: { legs: 'pants', legC: '#6a5238', front: 'v', coat: 0.8 } };
+  OUTFIT.fur_suit.spr = function (C, g, S, o, cf, G) {
+    var r = S.r, u = S.u * C.lw, fp = pal(o.fur || '#d8ccb4');
+    g.fillStyle = o.c || '#a8865a'; g.beginPath(); g.moveTo(G.cx - S.nw * 1.4, G.neckY); g.lineTo(G.cx, G.shY + r * 0.38); g.lineTo(G.cx + S.nw * 1.4, G.neckY); g.closePath(); g.fill();
+    rrect(g, G.cx - G.bw * 0.95, G.neckY - r * 0.06, G.bw * 1.9, r * 0.16, r * 0.08); fillC(g, fp.b); strokeW(g, fp.ln, 1 * u);
+    circ(g, G.cx + r * 0.08, G.shY + r * 0.35, r * 0.025); fillC(g, '#e8c050');
+  };
+  /* ---------- 碎花开衫 ---------- */
+  OUTFIT.floral_cardigan = { draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw, cx = B.cx, c = o.c || '#b8607a';
+    top(C, g, B, o.c2 || '#e8d8c0', { tex: 'shirt' }); collarShirt(C, g, B, o.c2 || '#e8d8c0');
+    jacket(C, g, H, B, { c: c, tex: 'knit', lapel: 'none', vy: 0.34, vx: 0.03, ox: 0.06, buttons: 4, btnC: '#f0e8d8', inf: 0.045, sh: function (g2, p) {
+      if (C.m >= 1) { g2.strokeStyle = A(p.s, 0.5); g2.lineWidth = 1 * u; for (var i = -9; i <= 9; i++) { var x = cx + i * B.sw * 0.1; g2.beginPath(); g2.moveTo(x, B.ny + r * 0.1); g2.lineTo(x + i * r * 0.004, B.bot); g2.stroke(); } }
+      var rn = K.rng('floral'), n = K.byModel(C.q, 14, 26, 40), fcols = ['#f4e4b0', '#ffffff', '#f8c8d0', '#c8e0f0'];
+      for (var k = 0; k < n; k++) {
+        var fx = cx + (rn() * 2 - 1) * B.sw * 1.3, fy = B.ny + rn() * r * 1.25, fr = r * (0.018 + rn() * 0.014), fc = fcols[k % fcols.length];
+        for (var q = 0; q < 5; q++) { var a = q / 5 * PI * 2 + k; ell(g2, fx + Math.cos(a) * fr, fy + Math.sin(a) * fr, fr * 0.75, fr * 0.5, a); fillC(g2, A(fc, 0.85)); }
+        circ(g2, fx, fy, fr * 0.4); fillC(g2, '#e8a030');
+        if (C.m >= 2) { ell(g2, fx + fr * 1.6, fy + fr * 1.2, fr * 0.8, fr * 0.35, 0.6); fillC(g2, A('#5a8a4a', 0.8)); }
+      }
+      g2.fillStyle = A(p.d, 0.4); g2.fillRect(cx - B.sw * 1.6, B.bot - r * 0.06, B.sw * 3.2, r * 0.06);
+    } });
+  }, sprite: { legs: 'skirt', legC: '#5a4a48', sock: '#8a7a70', front: 'v' } };
+  OUTFIT.floral_cardigan.spr = function (C, g, S, o, cf, G) {
+    var r = S.r, rn = K.rng('sflo'), i;
+    for (i = 0; i < 6; i++) { circ(g, G.cx + (rn() * 2 - 1) * G.bw * 0.8, G.shY + r * (0.1 + rn() * 0.5), r * 0.03); fillC(g, i % 2 ? '#f4e4b0' : '#ffffff'); }
+  };
+  /* ---------- 斗篷（看不出身形） ---------- */
+  OUTFIT.cloak = { draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw, cx = B.cx, c = o.c || '#2a2420', p, i;
+    var f = bodyPath(B, 0.13 * r, { y: B.ny + r * 0.02, w: B.nw * 1.5 });
+    p = garment(C, g, B, f, c, { tex: 'wool', inf: 0.13 * r, noArms: 1, noFolds: 1, sh: function (g2, pp) {
+      // 自肩头垂下的长褶
+      if (C.m >= 1) for (i = -5; i <= 5; i++) { if (!i) continue; var x0 = cx + i * B.sw * 0.17, x1 = cx + i * B.sw * 0.24; fold(g2, x0, B.shY - r * 0.05 + Math.abs(i) * r * 0.03, x1, B.bot + 4, (i > 0 ? 1 : -1) * r * 0.02, r * (0.012 + (Math.abs(i) % 2) * 0.008), A(pp.d, 0.6)); }
+      if (C.l >= 1) { g2.fillStyle = K.lin(g2, 0, B.ny, 0, B.bot, [A(pp.d, 0.5), A(pp.b, 0), A(pp.d, 0.4)]); g2.fillRect(cx - B.sw * 2, B.ny - r * 0.2, B.sw * 4, B.bot); }
+    } });
+    // 前襟（右压左）
+    g.beginPath(); g.moveTo(cx + r * 0.02, B.ny + r * 0.06); g.bezierCurveTo(cx - r * 0.06, B.ny + r * 0.4, cx - r * 0.02, B.ny + r * 0.8, cx - r * 0.06, B.bot + 4); strokeW(g, p.ln, 1.6 * u);
+    if (C.l >= 1) { g.beginPath(); g.moveTo(cx + r * 0.035, B.ny + r * 0.08); g.bezierCurveTo(cx - r * 0.04, B.ny + r * 0.4, cx, B.ny + r * 0.8, cx - r * 0.04, B.bot + 4); strokeW(g, A(p.l, 0.25), 2 * u); }
+    var cl = o.clasp || '#7a6a48';
+    circ(g, cx, B.ny + r * 0.08, r * 0.03); fillC(g, C.l >= 1 ? K.rad(g, cx - r * 0.01, B.ny + r * 0.07, 0, r * 0.04, ['#c8b888', cl, dk(cl, 0.5)]) : cl); strokeW(g, dk(cl, 0.6), 1.1 * u);
+  }, sprite: { legs: 'robe', front: 'none' } };
+  /* ---------- 配件 ---------- */
+  // 列车形发夹（侧面的小机车）
+  ACC.train_clip = { slot: 'head', draw: function (C, g, H, B, o, cf, X, hd) {
+    var G = capG(H, hd), r = H.r, u = H.u * C.lw, s = o.side || 1, sc = (o.size || 1) * r * (H.chibi ? 1.5 : 1);
+    var x = H.cx + s * H.fw * (o.x === undefined ? 0.62 : o.x), y = G.hl + r * (o.y === undefined ? 0.03 : o.y), c = o.c || '#d03a30', p = pal(c), tc = o.trim || '#f0c850';
+    g.save(); g.translate(x, y); g.rotate(s * (o.rot === undefined ? -0.32 : o.rot)); g.scale(s, 1);
+    // 发夹的金属条
+    rrect(g, -sc * 0.1, sc * 0.03, sc * 0.2, sc * 0.014, sc * 0.006); fillC(g, '#c8c8d0'); strokeW(g, '#505060', 0.8 * u);
+    // 车身 + 驾驶室 + 烟囱
+    var body = function (g2) { g2.beginPath(); g2.moveTo(-sc * 0.085, sc * 0.03); g2.lineTo(-sc * 0.085, -sc * 0.02); g2.lineTo(-sc * 0.03, -sc * 0.02); g2.lineTo(-sc * 0.03, -sc * 0.06); g2.lineTo(-sc * 0.085, -sc * 0.06); g2.lineTo(-sc * 0.085, -sc * 0.075); g2.lineTo(-sc * 0.0, -sc * 0.075); g2.lineTo(sc * 0.0, -sc * 0.03);
+      g2.lineTo(sc * 0.035, -sc * 0.03); g2.lineTo(sc * 0.035, -sc * 0.055); g2.lineTo(sc * 0.055, -sc * 0.055); g2.lineTo(sc * 0.055, -sc * 0.03); g2.quadraticCurveTo(sc * 0.09, -sc * 0.028, sc * 0.09, sc * 0.0); g2.lineTo(sc * 0.09, sc * 0.03); g2.closePath(); };
+    piece(C, g, { f: body, fill: p.b, sh: function (g2) { g2.fillStyle = A(p.s, 0.5); g2.fillRect(-sc * 0.1, sc * 0.005, sc * 0.2, sc * 0.03); if (C.l >= 1) { g2.fillStyle = A('#ffffff', 0.35); g2.fillRect(-sc * 0.08, -sc * 0.07, sc * 0.07, sc * 0.008); } g2.fillStyle = tc; g2.fillRect(-sc * 0.09, -sc * 0.0, sc * 0.19, sc * 0.008); }, ln: p.ln, lw: 1 * u, ow: 1.4 * u });
+    rrect(g, -sc * 0.07, -sc * 0.053, sc * 0.025, sc * 0.022, sc * 0.003); fillC(g, '#f6eac0');
+    for (var i = 0; i < 3; i++) { var wx = -sc * 0.06 + i * sc * 0.06; circ(g, wx, sc * 0.033, sc * 0.016); fillC(g, '#2a2a30'); strokeW(g, '#000000', 0.7 * u); if (C.m >= 1) { circ(g, wx, sc * 0.033, sc * 0.006); fillC(g, tc); } }
+    g.restore();
+  } };
+  ACC.train_clip.spr = null;
+  // 站长 / 站员 / 列车长制帽（o.stripes 金色帽带数，o.emblem）
+  ACC.station_cap = { slot: 'head', draw: function (C, g, H, B, o, cf, X, hd) {
+    var r = H.r, u = H.u * C.lw, G = capG(H, hd), c = o.c || '#1e2a48', p = pal(c), cx = H.cx, by = G.hl + r * 0.035, gc = o.gold || '#d8b050', i, n = o.stripes === undefined ? 1 : o.stripes;
+    var crown = function (g2) { sym(g2, cx, [0, G.top - r * 0.12], [[G.rx * 0.95, G.top - r * 0.14, G.rx * 1.22, G.top - r * 0.03], [G.rx * 1.03, by - r * 0.04], [0, by - r * 0.05]]); };
+    piece(C, g, { f: crown, fill: p.b, tex: C.t > 0 ? clothTex(p.b, 'wool') : null, sh: function (g2) {
+      g2.fillStyle = K.lin(g2, cx - G.rx, 0, cx + G.rx, 0, [A(p.l, 0.3), A(p.b, 0), A(p.d, 0.55)]); g2.fillRect(cx - G.rx * 1.4, G.top - r * 0.2, G.rx * 2.8, r * 0.5);
+      ell(g2, cx, G.top - r * 0.11, G.rx * 1.1, r * 0.035); fillC(g2, A(p.l, C.l >= 1 ? 0.18 : 0.08));
+      // 帽墙（深色带）+ 金色帽带
+      g2.fillStyle = dk(c, 0.35); g2.fillRect(cx - G.rx * 1.4, by - r * 0.12, G.rx * 2.8, r * 0.08);
+      for (i = 0; i < n; i++) { g2.fillStyle = goldFill(C, g2, by - r * 0.115 + i * r * 0.03, by - r * 0.1 + i * r * 0.03); g2.fillRect(cx - G.rx * 1.4, by - r * 0.115 + i * r * 0.028, G.rx * 2.8, r * 0.014); }
+      if (o.worn && C.m >= 1) { g2.fillStyle = A('#ffffff', 0.08); g2.fillRect(cx - G.rx * 0.8, G.top - r * 0.1, G.rx * 0.5, r * 0.08); }
+    }, ln: p.ln, lw: 1.3 * u, ow: 2.2 * u });
+    piece(C, g, { f: function (g2) { sym(g2, cx, [0, by - r * 0.05], [[G.rx * 0.82, by - r * 0.04], [G.rx * 0.82, by + r * 0.025, G.rx * 0.5, by + r * 0.065, 0, by + r * 0.07]]); }, fill: '#0e1014',
+      sh: function (g2) { if (C.l >= 1) { g2.fillStyle = A('#ffffff', 0.28); g2.fillRect(cx - G.rx * 0.55, by - r * 0.035, G.rx * 0.6, r * 0.012); } }, ln: '#000000', lw: 1.1 * u, ow: 2 * u });
+    if (o.chin !== false) { g.beginPath(); g.moveTo(cx - G.rx * 0.85, by - r * 0.04); g.lineTo(cx + G.rx * 0.85, by - r * 0.04); strokeW(g, goldFill(C, g, by - r * 0.05, by - r * 0.03), r * 0.012); button(C, g, cx - G.rx * 0.85, by - r * 0.04, r * 0.013, gc, u); button(C, g, cx + G.rx * 0.85, by - r * 0.04, r * 0.013, gc, u); }
+    railEmblem(C, g, cx, G.top + r * 0.055, r * 0.04, u, gc);
+  } };
+  // 高高的甜点师帽
+  ACC.toque = { slot: 'head', draw: function (C, g, H, B, o, cf, X, hd) {
+    var r = H.r, u = H.u * C.lw, G = capG(H, hd), c = o.c || '#f8f6f2', p = pal(c), cx = H.cx, by = G.hl + r * 0.02, ht = r * (o.h || 0.55), i;
+    var puff = function (g2) { var n = 7, k; g2.beginPath(); g2.moveTo(cx - G.rx * 1.0, by - r * 0.14);
+      g2.bezierCurveTo(cx - G.rx * 1.35, by - ht * 0.6, cx - G.rx * 1.3, by - ht, cx - G.rx * 0.95, by - ht);
+      for (k = 0; k < n; k++) { var x0 = cx - G.rx * 0.95 + k * G.rx * 1.9 / n, x1 = x0 + G.rx * 1.9 / n; g2.quadraticCurveTo((x0 + x1) / 2, by - ht - r * 0.09, x1, by - ht); }
+      g2.bezierCurveTo(cx + G.rx * 1.3, by - ht, cx + G.rx * 1.35, by - ht * 0.6, cx + G.rx * 1.0, by - r * 0.14); g2.closePath(); };
+    piece(C, g, { f: puff, fill: p.b, tex: C.t > 0 ? clothTex(p.b, 'cotton') : null, sh: function (g2) {
+      g2.fillStyle = K.lin(g2, cx - G.rx * 1.3, 0, cx + G.rx * 1.3, 0, [A(p.l, 0.5), A(p.b, 0), A(p.s, 0.75)]); g2.fillRect(cx - G.rx * 1.5, by - ht - r * 0.15, G.rx * 3, ht + r * 0.1);
+      if (C.m >= 1) for (i = -3; i <= 3; i++) fold(g2, cx + i * G.rx * 0.27, by - ht + r * 0.02, cx + i * G.rx * 0.3, by - r * 0.15, r * 0.01 * (i < 0 ? -1 : 1), r * 0.014, A(p.s, 0.6));
+    }, ln: p.ln, lw: 1.2 * u, ow: 2 * u });
+    piece(C, g, { f: function (g2) { sym(g2, cx, [0, by - r * 0.17], [[G.rx * 1.02, by - r * 0.16], [G.rx * 1.05, by + r * 0.01], [G.rx * 0.6, by + r * 0.025, 0, by + r * 0.03]]); }, fill: p.b,
+      sh: function (g2) { g2.fillStyle = A(p.s, 0.5); g2.fillRect(cx + G.rx * 0.2, by - r * 0.2, r, r * 0.3); g2.fillStyle = A(p.d, 0.25); g2.fillRect(cx - r, by - r * 0.02, r * 2, r * 0.05); }, ln: p.ln, lw: 1.2 * u, ow: 2 * u });
+  } };
+  // 对讲机 / 警用电台（o.shoulder：挂在肩头）
+  ACC.walkie = { slot: 'body', draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw, s = o.side || -1, x = B.cx + s * B.sw * (o.x || (o.shoulder ? 0.62 : 0.42)), y = B.ny + r * (o.y || (o.shoulder ? 0.16 : 0.42)), c = o.c || '#1e1e22', p = pal(c), w = r * 0.085, h = r * 0.19;
+    g.save(); g.translate(x, y); g.rotate(s * 0.08);
+    g.beginPath(); g.moveTo(w * 0.25, -h * 0.5); g.lineTo(w * 0.3, -h * 0.5 - r * 0.13); strokeW(g, '#000000', r * 0.022); strokeW(g, '#3a3a40', r * 0.012);
+    piece(C, g, { f: function (g2) { rrect(g2, -w / 2, -h / 2, w, h, r * 0.015); }, fill: p.b, sh: function (g2) {
+      g2.fillStyle = K.lin(g2, -w / 2, 0, w / 2, 0, [A(p.l, 0.5), A(p.b, 0), A(p.d, 0.6)]); g2.fillRect(-w, -h, w * 2, h * 2);
+      g2.strokeStyle = A('#000000', 0.7); g2.lineWidth = 1 * u; for (var i = 0; i < 4; i++) { g2.beginPath(); g2.moveTo(-w * 0.32, -h * 0.25 + i * h * 0.09); g2.lineTo(w * 0.32, -h * 0.25 + i * h * 0.09); g2.stroke(); }
+      g2.fillStyle = '#5a7a5a'; g2.fillRect(-w * 0.32, h * 0.15, w * 0.64, h * 0.14);
+    }, ln: '#000000', lw: 1.1 * u, ow: 1.8 * u });
+    circ(g, -w * 0.2, -h * 0.5 - r * 0.012, r * 0.013); fillC(g, '#2a2a2e'); strokeW(g, '#000', 0.8 * u);
+    circ(g, w * 0.3, -h * 0.4, r * 0.008); fillC(g, C.l >= 1 ? '#ff4030' : '#c02020');
+    if (C.l >= 1) K.glow(g, w * 0.3, -h * 0.4, r * 0.03, '#ff4030', 0.5);
+    g.restore();
+  } };
+  ACC.walkie.spr = function (C, g, S, o, cf, G) { var r = S.r, s = o.side || -1, x = G.cx + s * G.bw * (o.shoulder ? 0.75 : 0.45), y = G.shY + r * (o.shoulder ? 0.08 : 0.25); rrect(g, x - r * 0.04, y, r * 0.08, r * 0.13, r * 0.015); fillC(g, '#1e1e22'); g.beginPath(); g.moveTo(x + r * 0.02, y); g.lineTo(x + r * 0.02, y - r * 0.08); strokeW(g, '#1e1e22', r * 0.015); };
+  // 单反：neck（挂在胸前）/ sling（斜挎在一侧）
+  ACC.slr = { slot: 'body', draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw, sling = o.mode === 'sling', s = o.side || 1, c = o.c || '#1c1c20', p = pal(c), sc = o.size || 1;
+    var cx = B.cx + (o.dx === undefined ? (sling ? s * B.sw * 0.72 : -0.12 * r) : o.dx * r), y = B.ny + r * (o.y || (sling ? 0.95 : 0.62)), w = r * 0.3 * sc, h = r * 0.19 * sc;
+    var sc1 = o.strapC || '#2a2a30', sc2 = o.strapC2 || '#c03030';
+    if (sling) { g.beginPath(); g.moveTo(B.cx - s * B.nw * 1.4, B.ny - r * 0.06); g.quadraticCurveTo(B.cx + s * r * 0.1, B.ny + r * 0.5, cx - s * w * 0.4, y - h * 0.4); }
+    else { g.beginPath(); g.moveTo(B.cx - B.nw * 1.15, B.ny - r * 0.05); g.quadraticCurveTo(B.cx - B.nw * 0.9, y - r * 0.25, cx - w * 0.45, y - h * 0.3); g.moveTo(B.cx + B.nw * 1.15, B.ny - r * 0.05); g.quadraticCurveTo(B.cx + B.nw * 1.5, y - r * 0.25, cx + w * 0.45, y - h * 0.3); }
+    strokeW(g, '#08080a', r * 0.032); strokeW(g, sc1, r * 0.022); if (C.m >= 1) { g.setLineDash && g.setLineDash([3 * u, 4 * u]); strokeW(g, sc2, r * 0.006); g.setLineDash && g.setLineDash([]); }
+    piece(C, g, { f: function (g2) { g2.beginPath(); g2.moveTo(cx - w / 2, y - h * 0.3); g2.lineTo(cx - w * 0.17, y - h * 0.3); g2.lineTo(cx - w * 0.12, y - h * 0.62); g2.lineTo(cx + w * 0.12, y - h * 0.62); g2.lineTo(cx + w * 0.17, y - h * 0.3); g2.lineTo(cx + w / 2, y - h * 0.3);
+      g2.lineTo(cx + w / 2, y + h * 0.5); g2.lineTo(cx - w / 2, y + h * 0.5); g2.closePath(); }, fill: p.b, sh: function (g2) {
+      if (o.chrome) { g2.fillStyle = '#c0c2ca'; g2.fillRect(cx - w, y - h, w * 2, h * 0.75); }
+      g2.fillStyle = K.lin(g2, 0, y - h * 0.6, 0, y + h * 0.5, [A('#ffffff', C.l >= 1 ? 0.25 : 0.1), A('#000000', 0.35)]); g2.fillRect(cx - w, y - h, w * 2, h * 2);
+      if (C.m >= 1) { g2.fillStyle = A('#000000', 0.35); for (var i = 0; i < 12; i++) g2.fillRect(cx - w / 2 + i * w / 12, y - h * 0.05, w / 26, h * 0.5); }
+    }, ln: '#000000', lw: 1.2 * u, ow: 2 * u });
+    circ(g, cx, y + h * 0.12, h * 0.48); fillC(g, '#121216'); strokeW(g, '#000', 1.2 * u);
+    if (C.m >= 1) { circ(g, cx, y + h * 0.12, h * 0.42); strokeW(g, A('#808088', 0.6), 1 * u); }
+    circ(g, cx, y + h * 0.12, h * 0.3); fillC(g, C.l >= 1 ? K.rad(g, cx - h * 0.1, y, 0, h * 0.32, ['#8a9ac8', '#202838', '#000000']) : '#2a3448');
+    if (C.l >= 1) { circ(g, cx - h * 0.1, y + h * 0.02, h * 0.07); fillC(g, A('#ffffff', 0.75)); }
+  } };
+  ACC.slr.spr = function (C, g, S, o, cf, G) { var r = S.r, sling = o.mode === 'sling', s = o.side || 1, x = sling ? G.cx + s * G.bw * 0.85 : G.cx - r * 0.06, y = sling ? G.hipY - r * 0.12 : G.shY + r * 0.3; rrect(g, x - r * 0.09, y - r * 0.05, r * 0.18, r * 0.12, r * 0.02); fillC(g, o.c || '#1c1c20'); circ(g, x, y + r * 0.01, r * 0.04); fillC(g, '#404858'); };
+  // 挂在胸前的老花镜
+  ACC.glasses_hang = { slot: 'neck', draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw, cx = B.cx, y = B.ny + r * 0.42, cc = o.chain || '#c8a860', fc = o.c || '#8a5a3a', s;
+    g.beginPath(); g.moveTo(cx - B.nw * 1.05, B.ny - r * 0.06); g.quadraticCurveTo(cx - r * 0.2, y - r * 0.12, cx - r * 0.12, y - r * 0.01); g.moveTo(cx + B.nw * 1.05, B.ny - r * 0.06); g.quadraticCurveTo(cx + r * 0.2, y - r * 0.12, cx + r * 0.12, y - r * 0.01);
+    if (C.m >= 1) { g.setLineDash && g.setLineDash([1.6 * u, 1.4 * u]); strokeW(g, cc, 1.8 * u); g.setLineDash && g.setLineDash([]); } else strokeW(g, cc, 1.4 * u);
+    for (s = -1; s <= 1; s += 2) { ell(g, cx + s * r * 0.065, y + r * 0.01, r * 0.058, r * 0.04, s * 0.1); fillC(g, A('#d8e4f0', C.l >= 1 ? 0.35 : 0.2)); strokeW(g, fc, 2.2 * u); if (C.l >= 2) { ell(g, cx + s * r * 0.065 - r * 0.02, y - r * 0.005, r * 0.02, r * 0.008, -0.3); fillC(g, A('#ffffff', 0.7)); } }
+    g.beginPath(); g.moveTo(cx - r * 0.01, y); g.quadraticCurveTo(cx, y - r * 0.015, cx + r * 0.01, y); strokeW(g, fc, 2 * u);
+  } };
+  // 围裙（叠在上衣外，o.flour 面粉）
+  ACC.apron = { slot: 'body', draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw, cx = B.cx, ac = o.c || '#e8e0d0', ap = pal(ac), ay = B.ny + r * (o.y || 0.42), aw0 = r * 0.26, aw1 = B.sw * 0.82, s;
+    for (s = -1; s <= 1; s += 2) { g.beginPath(); g.moveTo(cx + s * aw0 * 0.85, ay); g.lineTo(cx + s * B.nw * 1.25, B.ny - r * 0.02); strokeW(g, ap.ln, r * 0.026); g.beginPath(); g.moveTo(cx + s * aw0 * 0.85, ay); g.lineTo(cx + s * B.nw * 1.25, B.ny - r * 0.02); strokeW(g, ap.b, r * 0.015); }
+    piece(C, g, { f: function (g2) { sym(g2, cx, [0, ay], [[aw0, ay], [aw0 * 1.05, ay + r * 0.36], [aw1, ay + r * 0.44], [aw1 * 1.02, B.bot + 4], [0, B.bot + 4]]); }, fill: ap.b, tex: C.t > 0 ? clothTex(ap.b, 'cotton') : null,
+      sh: function (g2) { clothShade(C, g2, B, ap, { noArms: 1, noNeckShadow: 1, noFolds: 1, sa: 0.6 }); if (o.check && C.m >= 1) { g2.strokeStyle = A(o.check, 0.35); g2.lineWidth = r * 0.012; for (var i = -12; i <= 12; i++) { g2.beginPath(); g2.moveTo(cx + i * r * 0.05, ay); g2.lineTo(cx + i * r * 0.05, B.bot); g2.stroke(); g2.beginPath(); g2.moveTo(cx - r, ay + (i + 12) * r * 0.05); g2.lineTo(cx + r, ay + (i + 12) * r * 0.05); g2.stroke(); } }
+        if (C.m >= 1) { rrect(g2, cx - r * 0.16, ay + r * 0.55, r * 0.32, r * 0.16, r * 0.01); strokeW(g2, A(ap.ln, 0.6), 1.2 * u); } if (o.flour) flourDust(C, g2, cx - aw1, ay, aw1 * 2, B.bot - ay, 'apr', o.flour); }, ln: ap.ln, lw: 1.3 * u, ow: 2 * u });
+  } };
+  ACC.apron.spr = function (C, g, S, o, cf, G) { var r = S.r; rrect(g, G.cx - G.bw * 0.6, G.shY + r * 0.25, G.bw * 1.2, G.hipY - G.shY + r * 0.15, r * 0.03); fillC(g, o.c || '#e8e0d0'); strokeW(g, pal(o.c || '#e8e0d0').ln, 1 * S.u * C.lw); };
+  // 露出大衣胸袋的明信片一角
+  ACC.postcard_pocket = { slot: 'body', draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw, s = o.side || 1, x = B.cx + s * B.sw * (o.x || 0.5), y = B.ny + r * (o.y || 0.5);
+    g.save(); g.translate(x, y); g.rotate(s * 0.18);
+    piece(C, g, { f: function (g2) { rrect(g2, -r * 0.075, -r * 0.07, r * 0.15, r * 0.09, r * 0.004); }, fill: '#efe6d0', sh: function (g2) { g2.fillStyle = A('#8a7a5a', 0.3); g2.fillRect(-r * 0.075, -r * 0.01, r * 0.15, r * 0.03); if (C.m >= 1) { g2.fillStyle = '#c84a3a'; g2.fillRect(r * 0.03, -r * 0.06, r * 0.032, r * 0.035); g2.strokeStyle = A('#5a6a8a', 0.6); g2.lineWidth = 0.9 * u; g2.beginPath(); g2.moveTo(-r * 0.06, -r * 0.045); g2.lineTo(r * 0.015, -r * 0.045); g2.moveTo(-r * 0.06, -r * 0.03); g2.lineTo(r * 0.0, -r * 0.03); g2.stroke(); } }, ln: '#6a5a40', lw: 1 * u, ow: 1.4 * u });
+    g.restore();
+    g.beginPath(); g.moveTo(x - r * 0.1, y + r * 0.005); g.lineTo(x + r * 0.1, y - r * 0.01); strokeW(g, A('#000000', 0.5), 1.6 * u);
+  } };
+  // 胸袋里的镜头清洁工具（吹气球 + 软毛刷）
+  ACC.lens_brush = { slot: 'body', draw: function (C, g, H, B, o) {
+    var r = B.r, u = B.u * C.lw, s = o.side || 1, x = B.cx + s * B.sw * (o.x || 0.46), y = B.ny + r * (o.y || 0.56);
+    // 吹气球
+    piece(C, g, { f: function (g2) { ell(g2, x - r * 0.035, y - r * 0.07, r * 0.035, r * 0.05); }, fill: '#c04030', sh: function (g2) { if (C.l >= 1) { ell(g2, x - r * 0.045, y - r * 0.085, r * 0.012, r * 0.02); fillC(g2, A('#ffffff', 0.5)); } }, ln: '#4a1010', lw: 1 * u, ow: 1.4 * u });
+    rrect(g, x - r * 0.042, y - r * 0.15, r * 0.014, r * 0.05, r * 0.004); fillC(g, '#2a2a2e');
+    // 毛刷
+    rrect(g, x + r * 0.015, y - r * 0.1, r * 0.022, r * 0.1, r * 0.004); fillC(g, '#1a1a1e'); strokeW(g, '#000', 0.8 * u);
+    g.beginPath(); g.moveTo(x + r * 0.012, y - r * 0.1); g.quadraticCurveTo(x + r * 0.026, y - r * 0.17, x + r * 0.04, y - r * 0.1); g.closePath(); fillC(g, '#e8e0d0'); strokeW(g, '#6a6050', 0.8 * u);
+  } };
+  // 毛绒耳罩
+  ACC.fluffy_earmuffs = { slot: 'head', draw: function (C, g, H, B, o, cf, X, hd) {
+    var r = H.r, u = H.u * C.lw, G = capG(H, hd), c = o.c || '#fbfaf8', p = pal(c), cx = H.cx, s, ey = (H.earY0 + H.earY1) / 2 + r * 0.01, n = K.byModel(C.q, 10, 16, 22);
+    g.beginPath(); g.moveTo(cx - G.rx * 1.04, ey - r * 0.05); g.bezierCurveTo(cx - G.rx * 1.12, G.top - r * 0.12, cx + G.rx * 1.12, G.top - r * 0.12, cx + G.rx * 1.04, ey - r * 0.05);
+    strokeW(g, pal(o.band || '#f0a0c0').ln, r * 0.032); strokeW(g, o.band || '#f0a0c0', r * 0.022);
+    for (s = -1; s <= 1; s += 2) {
+      var ex = cx + s * (G.rx * 0.98 + r * 0.02), seed = 'muff' + s;
+      piece(C, g, { f: (function (ex, seed) { return function (g2) { var rn = K.rng(seed); g2.beginPath(); for (var i = 0; i <= n; i++) { var a = i / n * PI * 2, rr = r * 0.12 * (i % 2 ? 0.9 : 1.05) * (1 + rn.jit(0, 0.03)); var x = ex + Math.cos(a) * rr, y = ey + Math.sin(a) * rr * 1.12; if (i) g2.lineTo(x, y); else g2.moveTo(x, y); } g2.closePath(); }; })(ex, seed), fill: p.b,
+        sh: function (g2) { g2.fillStyle = K.rad(g2, ex - r * 0.04, ey - r * 0.05, r * 0.01, r * 0.15, [A('#ffffff', 0.6), A(p.b, 0), A(p.s, 0.65)]); g2.fillRect(ex - r * 0.2, ey - r * 0.2, r * 0.4, r * 0.4); }, ln: p.ln, lw: 1 * u, ow: 1.8 * u });
+    }
+  } };
+  // 小人：围巾（muffler）在 Q 版上也要看得见
+  ACC.muffler.spr = function (C, g, S, o, cf, G) { var r = S.r, u = S.u * C.lw, p = pal(o.c || '#c0282c'); rrect(g, G.cx - S.nw * 2.3, G.neckY - r * 0.05, S.nw * 4.6, r * 0.14, r * 0.06); fillC(g, p.b); strokeW(g, p.ln, 1 * u); g.fillStyle = p.b; g.fillRect(G.cx - S.nw * 1.6, G.neckY + r * 0.05, r * 0.09, r * 0.3); g.strokeStyle = p.ln; g.lineWidth = 1 * u; g.strokeRect(G.cx - S.nw * 1.6, G.neckY + r * 0.05, r * 0.09, r * 0.3); };
+  ACC.glove_right.spr = function (C, g, S, o, cf, G) { var r = S.r; circ(g, G.cx - G.bw * 1.13, G.hipY + r * 0.07, r * 0.085); fillC(g, o.c || '#fbfbfd'); strokeW(g, '#6a6a80', 1 * S.u * C.lw); };
+
+  /* ---------- 手的新选项 ---------- */
+  // 连指毛线手套（取代手指）：在 hand 的局部坐标里画
+  function mittenShape(s) {
+    return function (g2) { g2.beginPath(); g2.moveTo(-s * 0.5, s * 0.2); g2.bezierCurveTo(-s * 0.66, -s * 0.4, -s * 0.72, -s * 1.5, -s * 0.2, -s * 1.85); g2.quadraticCurveTo(s * 0.2, -s * 2.0, s * 0.5, -s * 1.7);
+      g2.bezierCurveTo(s * 0.74, -s * 1.3, s * 0.66, -s * 0.4, s * 0.5, s * 0.2); g2.closePath(); };
+  }
+  function handExtras(C, g, H, x, y, ang, k, pose, c, sd, o) {
+    var r = H.r, u = H.u * C.lw, s = r * 0.19 * k, p, i;
+    if (!o.fingerless && !o.burn && !o.dive) return;
+    g.save(); g.translate(x, y); g.rotate(ang); g.scale(sd || 1, 1);
+    if (o.fingerless) {
+      p = pal(o.fingerless);
+      // 手掌部分被手套盖住，四指第一节露出
+      var cover = function (g2) { g2.beginPath(); g2.moveTo(-s * 0.5, s * 0.16); g2.bezierCurveTo(-s * 0.62, -s * 0.3, -s * 0.68, -s * 0.72, -s * 0.62, -s * 1.12); g2.lineTo(s * 0.6, -s * 1.08); g2.bezierCurveTo(s * 0.66, -s * 0.66, s * 0.58, -s * 0.25, s * 0.48, s * 0.16); g2.closePath(); };
+      piece(C, g, { f: cover, fill: p.b, tex: C.t > 0 ? clothTex(p.b, 'knit') : null, sh: function (g2) { g2.fillStyle = A(p.s, 0.6); g2.fillRect(s * 0.2, -s * 1.3, s, s * 1.6); if (C.m >= 1) { g2.strokeStyle = A(p.s, 0.8); g2.lineWidth = 1 * u; for (i = 0; i < 4; i++) { g2.beginPath(); g2.moveTo(-s * 0.6, -s * (1.02 - i * 0.04)); g2.lineTo(s * 0.6, -s * (1.0 - i * 0.04)); g2.stroke(); } } }, ln: p.ln, lw: 1.1 * u, ow: 1.4 * u });
+      var th = function (g2) { g2.beginPath(); g2.moveTo(-s * 0.5, -s * 0.12); g2.bezierCurveTo(-s * 0.85, -s * 0.36, -s * 0.95, -s * 0.66, -s * 0.9, -s * 0.8); g2.lineTo(-s * 0.6, -s * 0.84); g2.bezierCurveTo(-s * 0.58, -s * 0.66, -s * 0.5, -s * 0.55, -s * 0.42, -s * 0.48); g2.closePath(); };
+      piece(C, g, { f: th, fill: p.b, sh: function (g2) { g2.fillStyle = A(p.s, 0.4); g2.fillRect(-s * 0.7, -s, s * 0.3, s); }, ln: p.ln, lw: 1 * u, ow: 1.2 * u });
+    }
+    if (o.burn) {
+      // 手背上的小烫疤（浅粉的光滑疤 + 发红的边）
+      ell(g, s * 0.18, -s * 0.62, s * 0.2, s * 0.12, 0.4); fillC(g, A('#e0707a', 0.55));
+      ell(g, s * 0.17, -s * 0.63, s * 0.13, s * 0.07, 0.4); fillC(g, A('#f8d0cc', 0.9));
+      if (C.l >= 2) { ell(g, s * 0.13, -s * 0.66, s * 0.05, s * 0.02, 0.4); fillC(g, A('#ffffff', 0.7)); }
+    }
+    if (o.dive) {
+      // 潜水表：圆表盘 + 彩色外圈
+      circ(g, 0, s * 0.27, s * 0.3); fillC(g, '#202226'); strokeW(g, '#000', 1 * u);
+      g.fillStyle = '#18181c'; g.fillRect(-s * 0.22, s * 0.05, s * 0.44, s * 0.1);
+      circ(g, 0, s * 0.27, s * 0.26); fillC(g, o.dive); strokeW(g, '#000', 0.8 * u);
+      circ(g, 0, s * 0.27, s * 0.18); fillC(g, '#101418');
+      g.beginPath(); g.moveTo(0, s * 0.27); g.lineTo(s * 0.1, s * 0.2); g.moveTo(0, s * 0.27); g.lineTo(-s * 0.02, s * 0.14); strokeW(g, '#e8f0e0', 0.9 * u);
+      if (C.l >= 1) { circ(g, -s * 0.06, s * 0.2, s * 0.04); fillC(g, A('#ffffff', 0.5)); }
+    }
+    g.restore();
+  }
+  function mittenHand(C, g, H, x, y, ang, k, c, sd) {
+    var r = H.r, u = H.u * C.lw, s = r * 0.19 * k, p = pal(c), i;
+    g.save(); g.translate(x, y); g.rotate(ang); g.scale(sd || 1, 1);
+    var f = mittenShape(s);
+    piece(C, g, { f: f, fill: p.b, tex: C.t > 0 ? clothTex(p.b, 'knit') : null, sh: function (g2) {
+      g2.fillStyle = A(p.s, 0.55); g2.fillRect(s * 0.2, -s * 2.2, s, s * 2.6);
+      if (C.l >= 1) { g2.fillStyle = K.rad(g2, -s * 0.2, -s * 1.2, 0, s * 0.8, [A(p.l, 0.35), A(p.l, 0)]); g2.fillRect(-s, -s * 2, s * 2, s * 2); }
+      if (C.m >= 1) { g2.fillStyle = A('#ffffff', 0.7); for (i = 0; i < 5; i++) { var px = -s * 0.36 + i * s * 0.18, py = -s * 1.0; P(g2, ['M', 0, py - s * 0.07, 'L', s * 0.06, py, 'L', 0, py + s * 0.07, 'L', -s * 0.06, py, 'Z'], px, 1); g2.fill(); } }
+    }, ln: p.ln, lw: 1.1 * u, ow: 1.8 * u });
+    var th = function (g2) { g2.beginPath(); g2.moveTo(-s * 0.5, -s * 0.15); g2.bezierCurveTo(-s * 0.95, -s * 0.35, -s * 1.08, -s * 0.85, -s * 0.85, -s * 1.08); g2.quadraticCurveTo(-s * 0.68, -s * 1.2, -s * 0.58, -s * 1.0); g2.bezierCurveTo(-s * 0.62, -s * 0.8, -s * 0.55, -s * 0.6, -s * 0.44, -s * 0.48); g2.closePath(); };
+    piece(C, g, { f: th, fill: p.b, sh: function (g2) { g2.fillStyle = A(p.s, 0.35); g2.fillRect(-s * 0.7, -s * 1.3, s * 0.3, s * 1.3); }, ln: p.ln, lw: 1.1 * u, ow: 1.6 * u });
+    rrect(g, -s * 0.55, -s * 0.05, s * 1.1, s * 0.32, s * 0.1); fillC(g, K.mix(c, '#ffffff', 0.2)); strokeW(g, p.ln, 1 * u);
+    if (C.m >= 1) { g.strokeStyle = A(p.s, 0.8); g.lineWidth = 1 * u; for (i = -4; i <= 4; i++) { g.beginPath(); g.moveTo(i * s * 0.11, -s * 0.03); g.lineTo(i * s * 0.11, s * 0.24); g.stroke(); } }
+    g.restore();
+  }
+  // 统一的「握持手」：普通手 + 新选项
+  function hand3(C, g, H, x, y, ang, k, pose, o, cf, other) {
+    var hc = o.glove || cf._gloveC || H.sp.b, ho = hopt(o, cf, other);
+    if (o.mitten) { mittenHand(C, g, H, x, y, ang, k * 0.95, o.mitten, other ? -(o.side || 1) : (o.side || 1)); return; }
+    hand(C, g, H, x, y, ang, k, pose, hc, other ? -(o.side || 1) : (o.side || 1), ho);
+    handExtras(C, g, H, x, y, ang, k, pose, hc, other ? -(o.side || 1) : (o.side || 1), other ? { fingerless: o.fingerless } : o);
+  }
+  /* ---------- 新道具 ---------- */
+  // 打开的怀表（链子连到背心）
+  PROP.pocket_watch = function (C, g, H, B, o, cf) {
+    var r = B.r, u = B.u * C.lw, sd = o.side || 1, x = B.cx + sd * B.sw * 0.4, y = B.ny + r * 0.58, c = o.c || '#d8b048', wr = r * 0.105, n = K.byModel(C.q, 10, 16, 24), i;
+    forearm(C, g, B, B.cx + sd * B.sw * 0.98, x + sd * r * 0.05, y + wr + r * 0.22, cf._sleeveC, cf._cuffC);
+    // 链子：从背心纽扣孔垂到表
+    var ax = B.cx - sd * r * 0.02, ay = B.ny + r * 0.6;
+    for (i = 0; i <= n; i++) { var t = i / n, cxx = lerp(ax, x, t), cyy = lerp(ay, y + wr, t) + Math.sin(t * PI) * r * 0.08; ell(g, cxx, cyy, r * 0.009, r * 0.006, t * 2.4); strokeW(g, i % 2 ? dk(c, 0.3) : c, 1.6 * u); }
+    // 翻开的表盖
+    piece(C, g, { f: function (g2) { ell(g2, x, y - wr * 1.75, wr * 0.92, wr * 0.45); }, fill: c, sh: function (g2) { g2.fillStyle = K.lin(g2, 0, y - wr * 2.2, 0, y - wr * 1.3, ['#fff2b8', c, dk(c, 0.45)]); g2.fillRect(x - wr, y - wr * 2.3, wr * 2, wr); }, ln: dk(c, 0.6), lw: 1.1 * u, ow: 1.6 * u });
+    piece(C, g, { f: function (g2) { circ(g2, x, y, wr); }, fill: c, sh: function (g2) { g2.fillStyle = C.l >= 1 ? K.rad(g2, x - wr * 0.4, y - wr * 0.4, 0, wr * 1.3, ['#fff6c8', c, dk(c, 0.5)]) : c; g2.fillRect(x - wr, y - wr, wr * 2, wr * 2); }, ln: dk(c, 0.6), lw: 1.2 * u, ow: 1.8 * u });
+    circ(g, x, y, wr * 0.78); fillC(g, '#f8f4e8'); strokeW(g, dk(c, 0.5), 1 * u);
+    if (C.m >= 1) { g.fillStyle = '#3a3028'; for (i = 0; i < 12; i++) { var a = i * PI / 6; g.fillRect(x + Math.cos(a) * wr * 0.64 - u, y + Math.sin(a) * wr * 0.64 - u, 2 * u, 2 * u); } }
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x - wr * 0.3, y - wr * 0.35); g.moveTo(x, y); g.lineTo(x + wr * 0.5, y - wr * 0.2); strokeW(g, '#2a2018', 1.3 * u);
+    rrect(g, x - wr * 0.15, y - wr * 1.3, wr * 0.3, wr * 0.3, wr * 0.08); fillC(g, c); strokeW(g, dk(c, 0.6), 1 * u);
+    if (C.l >= 2) { ell(g, x - wr * 0.35, y - wr * 0.4, wr * 0.25, wr * 0.1, -0.6); fillC(g, A('#ffffff', 0.55)); }
+    hand3(C, g, H, x + sd * r * 0.03, y + wr + r * 0.2, -sd * 0.2, 0.85, 'hold', o, cf);
+  };
+  SPR_HOLD.pocket_watch = function (C, g, S, o, cf, G) { var r = S.r; circ(g, G.cx + G.bw * 1.0, G.hipY - r * 0.02, r * 0.05); fillC(g, '#e0b848'); strokeW(g, '#6a4a10', 1 * S.u * C.lw); };
+  // 打蛋器
+  PROP.whisk = function (C, g, H, B, o, cf) {
+    var r = B.r, u = B.u * C.lw, sd = o.side || 1, x = B.cx + sd * B.sw * 0.5, y = B.ny + r * 0.62, i;
+    forearm(C, g, B, B.cx + sd * B.sw * 0.98, x, y + r * 0.22, cf._sleeveC, cf._cuffC);
+    g.save(); g.translate(x, y + r * 0.04); g.rotate(sd * 0.25); g.scale(1.45, 1.45);
+    for (i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(-r * 0.015, -r * 0.02); g.bezierCurveTo(i * r * 0.03, -r * 0.12, i * r * 0.035, -r * 0.33, 0, -r * 0.36); g.moveTo(r * 0.015, -r * 0.02); g.bezierCurveTo(i * r * 0.03, -r * 0.12, i * r * 0.035, -r * 0.33, 0, -r * 0.36); strokeW(g, '#50545e', 2.4 * u); strokeW(g, C.l >= 1 ? '#dce0e8' : '#c0c4cc', 1.2 * u); }
+    piece(C, g, { f: function (g2) { rrect(g2, -r * 0.024, -r * 0.04, r * 0.048, r * 0.26, r * 0.02); }, fill: '#c8ccd4', sh: function (g2) { g2.fillStyle = K.lin(g2, -r * 0.025, 0, r * 0.025, 0, ['#ffffff', '#a0a4ae', '#6a6e78']); g2.fillRect(-r * 0.03, -r * 0.05, r * 0.06, r * 0.3); }, ln: '#40444e', lw: 1.1 * u, ow: 1.6 * u });
+    g.restore();
+    hand3(C, g, H, x - sd * r * 0.01, y + r * 0.2, sd * 0.25, 0.85, 'hold', o, cf);
+  };
+  SPR_HOLD.whisk = function (C, g, S, o, cf, G) { var r = S.r, x = G.cx + G.bw * 1.15, y = G.hipY - r * 0.05; g.beginPath(); g.moveTo(x, y); g.lineTo(x + r * 0.03, y - r * 0.2); strokeW(g, '#8a8e98', r * 0.03); ell(g, x + r * 0.05, y - r * 0.28, r * 0.05, r * 0.09, 0.2); strokeW(g, '#c0c4cc', r * 0.015); };
+  // 擀面杖（斜握在胸前）
+  PROP.rolling_pin = function (C, g, H, B, o, cf) {
+    var r = B.r, u = B.u * C.lw, sd = o.side || 1, x = B.cx + sd * B.sw * 0.42, y = B.ny + r * 0.6, ang = -sd * 0.7, L = r * 0.62, rad = r * 0.045;
+    forearm(C, g, B, B.cx + sd * B.sw * 0.98, x, y + r * 0.2, cf._sleeveC, cf._cuffC);
+    g.save(); g.translate(x, y); g.rotate(ang);
+    var wd = function (g2) { rrect(g2, -L / 2, -rad, L, rad * 2, rad * 0.6); };
+    piece(C, g, { f: wd, fill: '#d8b07a', tex: C.t > 0 ? ['wood', { c1: '#b88a58', c2: '#e8c898', dir: 'h', seed: 8 }, 50] : null, sh: function (g2) { g2.fillStyle = K.lin(g2, 0, -rad, 0, rad, [A('#fff4e0', 0.5), A('#d8b07a', 0), A('#6a4420', 0.5)]); g2.fillRect(-L, -rad, L * 2, rad * 2); if (o.flour) flourDust(C, g2, -L / 2, -rad, L, rad * 2, 'pin', 0.6); }, ln: '#5a3a18', lw: 1.2 * u, ow: 1.8 * u });
+    for (var s = -1; s <= 1; s += 2) { rrect(g, s > 0 ? L / 2 - r * 0.005 : -L / 2 - r * 0.075, -rad * 0.55, r * 0.08, rad * 1.1, rad * 0.5); fillC(g, '#b8885a'); strokeW(g, '#5a3a18', 1 * u); }
+    g.restore();
+    hand3(C, g, H, x + sd * r * 0.02, y + r * 0.17, sd * 0.4, 0.92, 'hold', o, cf);
+  };
+  SPR_HOLD.rolling_pin = function (C, g, S, o, cf, G) { var r = S.r; g.save(); g.translate(G.cx + G.bw * 1.05, G.hipY - r * 0.05); g.rotate(-0.6); rrect(g, -r * 0.2, -r * 0.035, r * 0.4, r * 0.07, r * 0.03); fillC(g, '#d8b07a'); strokeW(g, '#5a3a18', 1 * S.u * C.lw); g.restore(); };
+  // 卷起来的台本
+  PROP.script = function (C, g, H, B, o, cf) {
+    var r = B.r, u = B.u * C.lw, sd = o.side || 1, x = B.cx + sd * B.sw * 0.5, y = B.ny + r * 0.66, ang = -sd * 0.42, L = r * 0.58, rad = r * 0.062, i;
+    forearm(C, g, B, B.cx + sd * B.sw * 0.98, x + sd * r * 0.02, y + r * 0.2, cf._sleeveC, cf._cuffC);
+    g.save(); g.translate(x, y); g.rotate(ang);
+    // 横握的一卷台本（两端可见卷口）
+    piece(C, g, { f: function (g2) { rrect(g2, -L / 2, -rad, L, rad * 2, rad * 0.3); }, fill: '#f4f0e4', tex: C.t > 0 ? ['paper', { c1: '#e0d8c4', c2: '#fbf8ee', seed: 6 }, 50] : null, sh: function (g2) {
+      g2.fillStyle = K.lin(g2, 0, -rad, 0, rad, [A('#ffffff', 0.6), A('#f4f0e4', 0), A('#8a8070', 0.55)]); g2.fillRect(-L, -rad * 2, L * 2, rad * 4);
+      if (C.m >= 1) { g2.strokeStyle = A('#6a6a7a', 0.45); g2.lineWidth = 0.9 * u; for (i = 0; i < 7; i++) { var tx = -L * 0.4 + i * L * 0.12; g2.beginPath(); g2.moveTo(tx, -rad * 0.6); g2.lineTo(tx + r * 0.01, rad * 0.5); g2.stroke(); } }
+      g2.fillStyle = '#c03030'; g2.fillRect(L * 0.3, -rad, r * 0.03, rad * 2);
+    }, ln: '#6a6050', lw: 1.1 * u, ow: 1.8 * u });
+    for (i = -1; i <= 1; i += 2) { ell(g, i * L / 2, 0, rad * 0.4, rad); fillC(g, '#e8e2d2'); strokeW(g, '#6a6050', 1 * u); if (C.m >= 1) { ell(g, i * L / 2, 0, rad * 0.22, rad * 0.6); strokeW(g, A('#6a6050', 0.6), 0.8 * u); } }
+    g.restore();
+    hand3(C, g, H, x + sd * r * 0.02, y + r * 0.2, ang * 0.5, 0.86, 'hold', o, cf);
+  };
+  SPR_HOLD.script = function (C, g, S, o, cf, G) { var r = S.r; g.save(); g.translate(G.cx + G.bw * 1.13, G.hipY + r * 0.04); g.rotate(-0.4); rrect(g, -r * 0.16, -r * 0.035, r * 0.32, r * 0.07, r * 0.02); fillC(g, '#f4f0e4'); strokeW(g, '#6a6050', 1 * S.u * C.lw); g.restore(); };
+  // 扛在肩上的摄像机（镜头朝向观者），手扶在镜头握把上
+  PROP.shoulder_cam = function (C, g, H, B, o, cf) {
+    var r = B.r, u = B.u * C.lw, sd = o.side || -1, c = o.c || '#24242a', p = pal(c);
+    var lx = B.cx + sd * B.sw * 0.98, ly = B.shY - r * 0.16, lr = r * 0.13;
+    // 机身（向后延伸，透视下只见侧面一截）
+    piece(C, g, { f: function (g2) { g2.beginPath(); g2.moveTo(lx - sd * lr * 0.2, ly - lr * 1.15); g2.lineTo(lx + sd * r * 0.42, ly - lr * 1.0); g2.lineTo(lx + sd * r * 0.44, ly + lr * 0.95); g2.lineTo(lx - sd * lr * 0.2, ly + lr * 1.05); g2.closePath(); }, fill: p.b,
+      sh: function (g2) { g2.fillStyle = K.lin(g2, 0, ly - lr * 1.2, 0, ly + lr, [A(p.l, 0.5), A(p.b, 0), A(p.d, 0.6)]); g2.fillRect(lx - r, ly - r * 0.3, r * 2, r * 0.6); if (C.m >= 1) { g2.strokeStyle = A('#000', 0.6); g2.lineWidth = 1 * u; g2.strokeRect(lx + sd * r * 0.12 - (sd < 0 ? r * 0.16 : 0), ly - lr * 0.5, r * 0.16, lr * 0.7); g2.fillStyle = '#c03030'; circ(g2, lx + sd * r * 0.32, ly - lr * 0.6, r * 0.01); g2.fill(); } }, ln: '#000', lw: 1.2 * u, ow: 2 * u });
+    // 提把 + 枪式麦克风
+    g.beginPath(); g.moveTo(lx + sd * r * 0.02, ly - lr * 1.1); g.lineTo(lx + sd * r * 0.02, ly - lr * 1.55); g.lineTo(lx + sd * r * 0.34, ly - lr * 1.55); g.lineTo(lx + sd * r * 0.34, ly - lr * 1.0); strokeW(g, '#000', r * 0.03); strokeW(g, '#3a3a40', r * 0.018);
+    rrect(g, lx - (sd < 0 ? r * 0.08 : -r * 0.0) - r * 0.0, ly - lr * 1.95, r * 0.08, r * 0.045, r * 0.02); fillC(g, '#2a2a30');
+    piece(C, g, { f: function (g2) { rrect(g2, lx + sd * r * 0.1 - r * 0.14, ly - lr * 1.95, r * 0.28, r * 0.05, r * 0.025); }, fill: '#30343a', sh: function (g2) { if (C.m >= 1) { g2.fillStyle = A('#000', 0.5); for (var i = 0; i < 10; i++) g2.fillRect(lx + sd * r * 0.1 - r * 0.12 + i * r * 0.025, ly - lr * 1.95, r * 0.008, r * 0.05); } }, ln: '#000', lw: 1 * u, ow: 1.4 * u });
+    // 镜头遮光罩 + 镜片
+    piece(C, g, { f: function (g2) { rrect(g2, lx - lr * 1.12, ly - lr * 1.0, lr * 2.24, lr * 2.0, lr * 0.25); }, fill: '#18181c', sh: function (g2) { g2.fillStyle = K.lin(g2, lx - lr, 0, lx + lr, 0, [A('#6a6a74', 0.5), A('#18181c', 0), A('#000', 0.5)]); g2.fillRect(lx - lr * 1.2, ly - lr * 1.1, lr * 2.4, lr * 2.2); }, ln: '#000', lw: 1.2 * u, ow: 2 * u });
+    circ(g, lx, ly, lr * 0.85); fillC(g, '#0c0c10'); strokeW(g, '#5a5a62', 1.2 * u);
+    circ(g, lx, ly, lr * 0.62); fillC(g, C.l >= 1 ? K.rad(g, lx - lr * 0.2, ly - lr * 0.25, 0, lr * 0.7, ['#a0b4e0', '#30406a', '#0a0c18']) : '#2a3450');
+    if (C.l >= 1) { circ(g, lx - lr * 0.22, ly - lr * 0.25, lr * 0.13); fillC(g, A('#ffffff', 0.8)); circ(g, lx + lr * 0.2, ly + lr * 0.18, lr * 0.06); fillC(g, A('#c0a0ff', 0.5)); }
+    // 扶住镜头握把的手（半指手套）
+    var hx = lx - sd * lr * 0.1, hy = ly + lr * 1.25;
+    forearm(C, g, B, B.cx + sd * B.sw * 0.7, hx, hy + r * 0.12, cf._sleeveC, cf._cuffC);
+    hand3(C, g, H, hx, hy + r * 0.08, sd * 0.12, 0.86, 'hold', merge(o, { side: sd }), cf);
+  };
+  SPR_HOLD.shoulder_cam = function (C, g, S, o, cf, G) { var r = S.r, u = S.u * C.lw, sd = o.side || -1, x = G.cx + sd * G.bw * 1.05, y = G.shY - r * 0.12; rrect(g, x - r * 0.18, y - r * 0.1, r * 0.36, r * 0.18, r * 0.03); fillC(g, '#24242a'); strokeW(g, '#000', 1 * u); circ(g, x + sd * r * 0.16, y, r * 0.08); fillC(g, '#101014'); strokeW(g, '#000', 1 * u); circ(g, x + sd * r * 0.16, y, r * 0.045); fillC(g, '#3a4a7a'); };
+  // 合着的笔记本电脑（抱在胸前，挡住自己）
+  PROP.laptop = function (C, g, H, B, o, cf) {
+    var r = B.r, u = B.u * C.lw, sd = o.side || 1, x = B.cx + sd * r * 0.08, y = B.ny + r * 0.86, w = r * 0.62, h = r * 0.44, ang = -sd * 0.1, c = o.c || '#1e1e24', p = pal(c);
+    forearm(C, g, B, B.cx + sd * B.sw * 1.02, x + sd * (w * 0.5 + r * 0.2), y + r * 0.02, cf._sleeveC, cf._cuffC);
+    g.save(); g.translate(x, y); g.rotate(ang);
+    piece(C, g, { f: function (g2) { rrect(g2, -w / 2, -h / 2, w, h, r * 0.025); }, fill: p.b, sh: function (g2) {
+      g2.fillStyle = K.lin(g2, -w / 2, -h / 2, w / 2, h / 2, [A(p.l, 0.45), A(p.b, 0), A(p.d, 0.5)]); g2.fillRect(-w, -h, w * 2, h * 2);
+      g2.fillStyle = A('#000000', 0.5); g2.fillRect(-w / 2, -h / 2, w, r * 0.025);
+      if (C.m >= 1) { circ(g2, 0, 0, r * 0.03); fillC(g2, A('#ffffff', 0.12)); g2.fillStyle = A('#ffffff', 0.25); g2.fillRect(-w * 0.42, h * 0.32, r * 0.05, r * 0.012); }
+      if (o.sticker) { rrect(g2, w * 0.15, -h * 0.2, r * 0.09, r * 0.06, r * 0.008); fillC(g2, o.sticker); }
+    }, ln: '#000', lw: 1.2 * u, ow: 2 * u });
+    g.restore();
+    hand3(C, g, H, x + sd * (w * 0.5 + r * 0.17), y - r * 0.02, -sd * (PI / 2 - 0.12), 0.84, 'hold', o, cf);   // 手指从右缘扣住电脑
+  };
+  SPR_HOLD.laptop = function (C, g, S, o, cf, G) { var r = S.r; rrect(g, G.cx - r * 0.2, G.shY + r * 0.28, r * 0.4, r * 0.28, r * 0.02); fillC(g, o.c || '#1e1e24'); strokeW(g, '#000', 1 * S.u * C.lw); };
+  // 卡片数码相机（举在肩边）
+  PROP.digicam = function (C, g, H, B, o, cf) {
+    var r = B.r, u = B.u * C.lw, sd = o.side || 1, x = B.cx + sd * B.sw * 0.5, y = B.shY + r * 0.22, w = r * 0.36, h = r * 0.22, c = o.c || '#e8e8f0', p = pal(c);
+    forearm(C, g, B, B.cx + sd * B.sw * 1.0, x + sd * r * 0.02, y + r * 0.22, cf._sleeveC, cf._cuffC);
+    g.save(); g.translate(x, y); g.rotate(-sd * 0.12);
+    piece(C, g, { f: function (g2) { rrect(g2, -w / 2, -h / 2, w, h, r * 0.03); }, fill: p.b, sh: function (g2) { g2.fillStyle = K.lin(g2, 0, -h / 2, 0, h / 2, [A('#ffffff', 0.6), A(c, 0), A(p.d, 0.4)]); g2.fillRect(-w, -h, w * 2, h * 2); if (o.c2) { g2.fillStyle = o.c2; g2.fillRect(-w / 2, h * 0.18, w, h * 0.32); } }, ln: p.ln, lw: 1.1 * u, ow: 1.8 * u });
+    circ(g, w * 0.08, 0, h * 0.36); fillC(g, '#b8bcc8'); strokeW(g, p.ln, 1 * u);
+    circ(g, w * 0.08, 0, h * 0.24); fillC(g, C.l >= 1 ? K.rad(g, w * 0.04, -h * 0.06, 0, h * 0.26, ['#a0b0e0', '#202840', '#000']) : '#2a3450');
+    if (C.l >= 1) { circ(g, w * 0.04, -h * 0.07, h * 0.06); fillC(g, A('#ffffff', 0.8)); }
+    rrect(g, -w * 0.42, -h * 0.36, w * 0.18, h * 0.16, r * 0.005); fillC(g, '#f4f4f8'); strokeW(g, p.ln, 0.8 * u);
+    rrect(g, w * 0.26, -h * 0.66, w * 0.14, h * 0.16, r * 0.005); fillC(g, '#b0b4c0'); strokeW(g, p.ln, 0.8 * u);
+    g.restore();
+    hand3(C, g, H, x - sd * w * 0.25, y + h * 0.7, sd * 0.2, 0.78, 'hold', o, cf);
+  };
+  SPR_HOLD.digicam = function (C, g, S, o, cf, G) { var r = S.r, x = G.cx + G.bw * 1.2, y = G.hipY - r * 0.12; rrect(g, x - r * 0.08, y - r * 0.05, r * 0.16, r * 0.1, r * 0.02); fillC(g, o.c || '#e8e8f0'); strokeW(g, '#505060', 1 * S.u * C.lw); circ(g, x, y, r * 0.03); fillC(g, '#303848'); };
+  // Hi8 摄像机（手掌穿过腕带握住）
+  PROP.hi8 = function (C, g, H, B, o, cf) {
+    var r = B.r, u = B.u * C.lw, sd = o.side || 1, x = B.cx + sd * B.sw * 0.5, y = B.ny + r * 0.66, w = r * 0.34, h = r * 0.18, c = o.c || '#2a2a30', p = pal(c);
+    forearm(C, g, B, B.cx + sd * B.sw * 1.0, x + sd * r * 0.06, y + r * 0.2, cf._sleeveC, cf._cuffC);
+    g.save(); g.translate(x, y); g.scale(sd, 1);
+    piece(C, g, { f: function (g2) { rrect(g2, -w * 0.5, -h / 2, w, h, r * 0.035); }, fill: p.b, sh: function (g2) { g2.fillStyle = K.lin(g2, 0, -h / 2, 0, h / 2, [A(p.l, 0.5), A(p.b, 0), A(p.d, 0.6)]); g2.fillRect(-w, -h, w * 2, h * 2); g2.fillStyle = A('#8a8a94', 0.6); g2.fillRect(-w * 0.2, -h / 2, w * 0.5, h * 0.18); }, ln: '#000', lw: 1.2 * u, ow: 2 * u });
+    // 取景器
+    rrect(g, w * 0.22, -h * 0.85, w * 0.26, h * 0.4, r * 0.012); fillC(g, '#1a1a1e'); strokeW(g, '#000', 1 * u);
+    // 镜头（朝观者左）
+    rrect(g, -w * 0.72, -h * 0.4, w * 0.26, h * 0.8, r * 0.015); fillC(g, '#121216'); strokeW(g, '#000', 1 * u);
+    circ(g, -w * 0.72, 0, h * 0.32); fillC(g, C.l >= 1 ? K.rad(g, -w * 0.74, -h * 0.08, 0, h * 0.34, ['#8090c0', '#1a2030', '#000']) : '#2a3448'); strokeW(g, '#000', 1 * u);
+    // 腕带
+    rrect(g, -w * 0.3, h * 0.25, w * 0.62, h * 0.32, r * 0.02); fillC(g, '#3a3a40'); strokeW(g, '#000', 1 * u);
+    if (C.m >= 1) { g.fillStyle = '#c03030'; circ(g, w * 0.36, -h * 0.15, r * 0.01); g.fill(); }
+    g.restore();
+    hand3(C, g, H, x + sd * r * 0.02, y + r * 0.16, -sd * 0.1, 0.82, 'hold', o, cf);
+  };
+  SPR_HOLD.hi8 = function (C, g, S, o, cf, G) { var r = S.r, x = G.cx + G.bw * 1.15, y = G.hipY - r * 0.1; rrect(g, x - r * 0.1, y - r * 0.05, r * 0.2, r * 0.1, r * 0.02); fillC(g, '#2a2a30'); strokeW(g, '#000', 1 * S.u * C.lw); };
+  // 牛皮纸信封
+  PROP.envelope = function (C, g, H, B, o, cf) {
+    var r = B.r, u = B.u * C.lw, sd = o.side || 1, x = B.cx + sd * B.sw * 0.4, y = B.ny + r * 0.7, w = r * 0.46, h = r * 0.32, ang = -sd * 0.14, c = o.c || '#b8905a';
+    forearm(C, g, B, B.cx + sd * B.sw * 0.98, x + sd * w * 0.1, y + h * 0.5 + r * 0.04, cf._sleeveC, cf._cuffC);
+    g.save(); g.translate(x, y); g.rotate(ang);
+    piece(C, g, { f: function (g2) { rrect(g2, -w / 2, -h / 2, w, h, r * 0.008); }, fill: c, tex: C.t > 0 ? ['paper', { c1: K.shade(c, -0.12), c2: K.shade(c, 0.06), seed: 9 }, 50] : null, sh: function (g2) {
+      g2.fillStyle = K.lin(g2, -w / 2, -h / 2, w / 2, h / 2, [A('#ffffff', 0.25), A(c, 0), A('#3a2010', 0.3)]); g2.fillRect(-w, -h, w * 2, h * 2);
+      g2.beginPath(); g2.moveTo(-w / 2, -h / 2); g2.lineTo(0, -h * 0.05); g2.lineTo(w / 2, -h / 2); strokeW(g2, A('#5a3a1a', 0.6), 1.2 * u);
+      if (C.m >= 1) { g2.strokeStyle = A('#2a2a3a', 0.6); g2.lineWidth = 1.2 * u; g2.beginPath(); g2.moveTo(-w * 0.2, h * 0.15); g2.lineTo(w * 0.25, h * 0.15); g2.moveTo(-w * 0.15, h * 0.28); g2.lineTo(w * 0.15, h * 0.28); g2.stroke(); }
+    }, ln: '#5a3a1a', lw: 1.2 * u, ow: 1.8 * u });
+    g.restore();
+    hand3(C, g, H, x + sd * w * 0.12, y + h * 0.48, ang, 0.86, 'hold', o, cf);
+  };
+  SPR_HOLD.envelope = function (C, g, S, o, cf, G) { var r = S.r; g.save(); g.translate(G.cx + G.bw * 1.1, G.hipY - r * 0.06); g.rotate(-0.2); rrect(g, -r * 0.11, -r * 0.08, r * 0.22, r * 0.15, r * 0.01); fillC(g, '#b8905a'); strokeW(g, '#5a3a1a', 1 * S.u * C.lw); g.restore(); };
+  // 系丝带的蛋糕盒（双手抱着；o.mitten 连指手套）
+  PROP.cake_box = function (C, g, H, B, o, cf) {
+    var r = B.r, u = B.u * C.lw, cx = B.cx, y = B.ny + r * 0.72, w = r * 0.62, h = r * 0.34, d = r * 0.12, rc = o.ribbon || '#c82838', bc = o.c || '#fbf8f2', bp = pal(bc), rp = pal(rc);
+    // 手臂从两侧伸来
+    forearm(C, g, B, cx - B.sw * 0.95, cx - w * 0.5 - r * 0.02, y + h * 0.15, cf._sleeveC, cf._cuffC);
+    forearm(C, g, B, cx + B.sw * 0.95, cx + w * 0.5 + r * 0.02, y + h * 0.15, cf._sleeveC, cf._cuffC);
+    // 顶面
+    piece(C, g, { f: function (g2) { g2.beginPath(); g2.moveTo(cx - w / 2, y - h / 2); g2.lineTo(cx - w / 2 + d, y - h / 2 - d * 0.8); g2.lineTo(cx + w / 2 + d * 0.3, y - h / 2 - d * 0.8); g2.lineTo(cx + w / 2, y - h / 2); g2.closePath(); }, fill: K.shade(bc, 0.03), sh: function (g2) { g2.fillStyle = A(bp.s, 0.25); g2.fillRect(cx, y - h, w, h); }, ln: bp.ln, lw: 1.2 * u, ow: 1.8 * u });
+    // 正面
+    piece(C, g, { f: function (g2) { g2.beginPath(); g2.rect(cx - w / 2, y - h / 2, w, h); }, fill: bc, tex: C.t > 0 ? ['paper', { c1: K.shade(bc, -0.06), c2: bc, seed: 4 }, 50] : null, sh: function (g2) {
+      g2.fillStyle = K.lin(g2, cx - w / 2, 0, cx + w / 2, 0, [A('#ffffff', 0.2), A(bc, 0), A(bp.s, 0.6)]); g2.fillRect(cx - w, y - h, w * 2, h * 2);
+      if (C.m >= 1) { K.text(g2, o.label || '冰见', cx - w * 0.22, y + h * 0.18, r * 0.06, A('#8a5a3a', 0.85), { weight: 'bold' }); }
+    }, ln: bp.ln, lw: 1.2 * u, ow: 1.8 * u });
+    // 丝带
+    g.fillStyle = rc; g.fillRect(cx + w * 0.08, y - h / 2, r * 0.04, h); g.strokeStyle = rp.ln; g.lineWidth = 1 * u; g.strokeRect(cx + w * 0.08, y - h / 2, r * 0.04, h);
+    P(g, ['M', cx + w * 0.08, y - h / 2, 'L', cx + w * 0.08 + d, y - h / 2 - d * 0.8, 'L', cx + w * 0.08 + d + r * 0.04, y - h / 2 - d * 0.8, 'L', cx + w * 0.08 + r * 0.04, y - h / 2, 'Z'], 0, 1); fillC(g, rc); strokeW(g, rp.ln, 1 * u);
+    bow(C, g, H, cx + w * 0.1 + d * 0.5 + r * 0.02, y - h / 2 - d * 0.4, r * 0.075, rc, 0, 1);
+    // 抱着盒子的双手
+    if (o.mitten) { mittenHand(C, g, H, cx - w * 0.5 + r * 0.02, y + h * 0.12, 1.25, 0.9, o.mitten, 1); mittenHand(C, g, H, cx + w * 0.5 - r * 0.02, y + h * 0.12, -1.25, 0.9, o.mitten, -1); }
+    else { hand(C, g, H, cx - w * 0.5 + r * 0.02, y + h * 0.12, 1.25, 0.9, 'hold', H.sp.b, 1, { skin: 1 }); hand(C, g, H, cx + w * 0.5 - r * 0.02, y + h * 0.12, -1.25, 0.9, 'hold', H.sp.b, -1, { skin: 1 }); }
+  };
+  SPR_HOLD.cake_box = function (C, g, S, o, cf, G) { var r = S.r, u = S.u * C.lw, x = G.cx, y = G.shY + r * 0.42; rrect(g, x - r * 0.22, y - r * 0.1, r * 0.44, r * 0.22, r * 0.02); fillC(g, '#fbf8f2'); strokeW(g, '#7a7068', 1 * u); g.fillStyle = o.ribbon || '#c82838'; g.fillRect(x + r * 0.04, y - r * 0.1, r * 0.04, r * 0.22); circ(g, x + r * 0.06, y - r * 0.11, r * 0.04); fillC(g, o.ribbon || '#c82838');
+    if (o.mitten) { circ(g, x - r * 0.24, y + r * 0.04, r * 0.07); fillC(g, o.mitten); circ(g, x + r * 0.24, y + r * 0.04, r * 0.07); fillC(g, o.mitten); } };
+  // 剪票钳
+  PROP.punch = function (C, g, H, B, o, cf) {
+    var r = B.r, u = B.u * C.lw, sd = o.side || 1, x = B.cx + sd * B.sw * 0.46, y = B.ny + r * 0.62, a = -sd * 1.2, k = 1.35;
+    var hx = x + (-Math.sin(a)) * r * 0.14 * k, hy = y + Math.cos(a) * r * 0.14 * k;
+    forearm(C, g, B, B.cx + sd * B.sw * 0.98, hx + sd * r * 0.02, hy + r * 0.2, cf._sleeveC, cf._cuffC);
+    g.save(); g.translate(x, y); g.rotate(a); g.scale(k, k);
+    // 剪票钳：钳口指向身体中线，两柄握在手里
+    for (var s = -1; s <= 1; s += 2) { g.beginPath(); g.moveTo(s * r * 0.035, r * 0.24); g.quadraticCurveTo(s * r * 0.05, r * 0.02, s * r * 0.014, -r * 0.1); strokeW(g, '#2a2c34', r * 0.032); strokeW(g, C.l >= 1 ? '#c8ccd6' : '#a8acb6', r * 0.019); }
+    piece(C, g, { f: function (g2) { g2.beginPath(); g2.moveTo(-r * 0.03, -r * 0.08); g2.lineTo(-r * 0.026, -r * 0.2); g2.quadraticCurveTo(0, -r * 0.235, r * 0.026, -r * 0.2); g2.lineTo(r * 0.03, -r * 0.08); g2.closePath(); }, fill: '#b8bcc6', sh: function (g2) { g2.fillStyle = K.lin(g2, -r * 0.03, 0, r * 0.03, 0, ['#ffffff', '#9a9ea8', '#5a5e68']); g2.fillRect(-r * 0.04, -r * 0.24, r * 0.08, r * 0.17); }, ln: '#2a2c34', lw: 1 * u, ow: 1.5 * u });
+    circ(g, 0, -r * 0.09, r * 0.014); fillC(g, '#2a2c34');
+    if (C.m >= 1) { circ(g, 0, -r * 0.17, r * 0.01); fillC(g, '#2a2c34'); }
+    g.restore();
+    hand3(C, g, H, hx, hy + r * 0.12, sd * 0.15, 0.85, 'hold', o, cf);
+  };
+  SPR_HOLD.punch = function (C, g, S, o, cf, G) { var r = S.r; g.beginPath(); g.moveTo(G.cx + G.bw * 1.13, G.hipY + r * 0.05); g.lineTo(G.cx + G.bw * 0.9, G.hipY - r * 0.03); strokeW(g, '#b8bcc6', r * 0.03); };
+  SPR_HOLD.notebook = null;   // 既有的小人记事本画法保持不变
+
+  /* ---------- 夜枭面具 ---------- */
+  // 面具（白褐羽毛的鸮脸 + 额前旧站徽）形状固定；情绪只体现在眼孔里的红光（形状/位置/强度）与兜帽投下的阴影
+  var OWL_LIGHT = {
+    normal: { k: 'dot', s: 1 }, smile: { k: 'arc', s: 1.05 }, sad: { k: 'low', s: 0.8 }, angry: { k: 'slit', s: 1.15 },
+    surprise: { k: 'ring', s: 1.2 }, think: { k: 'side', s: 0.9 }, shock: { k: 'pin', s: 1.25 }, dark: { k: 'line', s: 1.1 }
+  };
+  MASK.owl = { cover: 'full', draw: function (C, g, H, B, cf, X, o) {
+    var r = H.r, u = H.u * C.lw, cx = H.cx, fw = H.fw, c = o.c || '#f2ece0', br = o.c2 || '#8a5a34', dkb = o.c3 || '#4a2e1a', p = pal(c), bp = pal(br), s, i, j;
+    var name = X._name || 'normal', L = OWL_LIGHT[name] || OWL_LIGHT.normal, gl = X.glow === undefined ? 0.6 : X.glow, gc = (cf.glow && cf.glow.c) || '#ff4028';
+    var ey = H.eyeY + r * 0.005, ex = H.ex * 1.02, er = r * (H.chibi ? 0.07 : 0.062), top = H.T + r * 0.0, bot = H.C + r * 0.05;
+    // 兜帽内的黑暗
+    sym(g, cx, [0, H.T - r * 0.03], [[fw * 0.7, H.T - r * 0.03, fw * 1.1, H.T + r * 0.15, fw * 1.1, H.eyeY], [fw * 1.1, H.C, 0, H.C + r * 0.12]]);
+    g.fillStyle = K.rad(g, cx, H.eyeY, r * 0.1, r * 0.7, ['#140c08', '#050304']); g.fill();
+    // 面具外形：心形面盘（上缘两侧耸起成耳羽）
+    var mf = function (g2) { sym(g2, cx, [0, top + r * 0.06], [[fw * 0.3, top + r * 0.02, fw * 0.55, top - r * 0.02, fw * 0.78, top - r * 0.05], [fw * 0.86, top + r * 0.04, fw * 1.0, top + r * 0.12, fw * 1.08, ey - r * 0.08],
+      [fw * 1.16, ey + r * 0.06, fw * 1.0, H.noseY + r * 0.06, fw * 0.62, H.mouthY], [fw * 0.35, H.mouthY + r * 0.06, fw * 0.12, bot - r * 0.02, 0, bot]]); };
+    piece(C, g, { f: mf, fill: p.b, tex: C.t > 0 ? ['paper', { c1: K.shade(c, -0.07), c2: c, seed: 21 }, 60] : null, sh: function (g2) {
+      // 褐色的外缘羽毛环
+      if (C.m >= 1) { var rn = K.rng('owlrim'), n = K.byModel(C.q, 18, 30, 44); for (i = 0; i < n; i++) { var t = i / n, a = PI * 0.5 + t * PI * 2, rx = fw * 1.05, ry = r * 0.42, fx = cx + Math.cos(a) * rx, fy = (H.eyeY + r * 0.04) + Math.sin(a) * ry; ell(g2, fx, fy, r * 0.05, r * 0.024, a + PI / 2 + rn.jit(0, 0.2)); fillC(g2, A(rn() < 0.5 ? br : dkb, 0.75)); } }
+      // 两只眼周围放射状的白色面盘
+      for (s = -1; s <= 1; s += 2) {
+        var dx = cx + s * ex;
+        g2.fillStyle = K.rad(g2, dx, ey, er, r * 0.24, [[0, A('#ffffff', 0.9)], [0.6, A(c, 0.6)], [1, A(c, 0)]]); g2.fillRect(dx - r * 0.25, ey - r * 0.25, r * 0.5, r * 0.5);
+        if (C.m >= 1) { g2.strokeStyle = A(bp.s, 0.45); g2.lineWidth = 1 * u; for (j = 0; j < K.byModel(C.q, 8, 14, 22); j++) { var aa = j / K.byModel(C.q, 8, 14, 22) * PI * 2; g2.beginPath(); g2.moveTo(dx + Math.cos(aa) * er * 1.5, ey + Math.sin(aa) * er * 1.4); g2.quadraticCurveTo(dx + Math.cos(aa + 0.15) * r * 0.13, ey + Math.sin(aa + 0.15) * r * 0.12, dx + Math.cos(aa + 0.1) * r * 0.2, ey + Math.sin(aa + 0.1) * r * 0.18); g2.stroke(); } }
+      }
+      // 额头到喙之间的褐色 V 形羽区（鳞状羽纹）
+      g2.beginPath(); g2.moveTo(cx - fw * 0.62, top + r * 0.0); g2.quadraticCurveTo(cx - fw * 0.2, ey - r * 0.12, cx - r * 0.02, H.noseY); g2.lineTo(cx + r * 0.02, H.noseY); g2.quadraticCurveTo(cx + fw * 0.2, ey - r * 0.12, cx + fw * 0.62, top + r * 0.0); g2.lineTo(cx, top - r * 0.1); g2.closePath();
+      fillC(g2, C.l >= 1 ? K.lin(g2, 0, top, 0, H.noseY, [K.mix(br, '#000', 0.1), br, K.mix(br, c, 0.4)]) : br);
+      if (C.m >= 1) { g2.strokeStyle = A(dkb, 0.7); g2.lineWidth = 1 * u; for (j = 0; j < 5; j++) for (i = -3; i <= 3; i++) { var sx = cx + i * r * 0.035 + (j % 2) * r * 0.017, sy = top + r * 0.03 + j * r * 0.04; if (Math.abs(sx - cx) > fw * (0.55 - j * 0.09)) continue; g2.beginPath(); g2.arc(sx, sy, r * 0.018, 0.15 * PI, 0.85 * PI); g2.stroke(); } }
+      // 光影（左上主光）
+      if (C.l >= 1) { g2.fillStyle = K.rad(g2, cx - fw * 0.4, top + r * 0.1, r * 0.05, r * 0.6, [[0, A('#fff8ec', 0.35)], [0.5, A('#ffffff', 0)], [1, A('#20100a', 0.45)]]); g2.fillRect(cx - r, top - r * 0.2, r * 2, r * 1.2); }
+      else { g2.fillStyle = A(p.s, 0.35); g2.fillRect(cx + fw * 0.4, top - r * 0.2, r, r * 1.2); }
+    }, ln: K.mix(dkb, '#000000', 0.3), lw: 1.3 * u, ow: 2.4 * u });
+    // 耳羽尖
+    for (s = -1; s <= 1; s += 2) { P(g, ['M', fw * 0.62, top - r * 0.03, 'L', fw * 0.8, top - r * 0.12, 'L', fw * 0.88, top + r * 0.04, 'Z'], cx, s); fillC(g, dkb); strokeW(g, '#1a0e08', 1 * u); if (C.m >= 1) { P(g, ['M', fw * 0.7, top - r * 0.03, 'L', fw * 0.8, top - r * 0.09], cx, s); strokeW(g, A(br, 0.9), 1 * u); } }
+    // 眼孔：深色的羽毛眼圈 + 漆成琥珀色的环 + 黑洞
+    for (s = -1; s <= 1; s += 2) {
+      var hx = cx + s * ex;
+      circ(g, hx, ey, er * 1.55); fillC(g, dkb); strokeW(g, '#1a0e08', 1.1 * u);
+      circ(g, hx, ey, er * 1.25); fillC(g, C.l >= 1 ? K.rad(g, hx - er * 0.3, ey - er * 0.3, er * 0.5, er * 1.3, ['#f0c060', '#c07a20', '#6a3a10']) : '#c88a30'); strokeW(g, '#2a1408', 1 * u);
+      circ(g, hx, ey, er); fillC(g, '#030102');
+    }
+    // 情绪：眼孔里的红光
+    for (s = -1; s <= 1; s += 2) {
+      var lx = cx + s * ex, ly = ey, k = L.s * (0.65 + gl * 0.45), col = K.mix('#5a0008', gc, Math.min(1, 0.35 + gl * 0.65)), hot = K.mix(gc, '#ffffff', 0.45 * Math.min(1, gl));
+      g.save(); circ(g, lx, ly, er * 0.96); g.clip();
+      if (L.k === 'dot') { circ(g, lx, ly, er * 0.42 * k); fillC(g, col); circ(g, lx, ly, er * 0.18 * k); fillC(g, hot); }
+      else if (L.k === 'arc') { g.beginPath(); g.arc(lx, ly + er * 0.35, er * 0.5, PI * 1.12, PI * 1.88); strokeW(g, col, er * 0.32 * k); g.beginPath(); g.arc(lx, ly + er * 0.35, er * 0.5, PI * 1.2, PI * 1.8); strokeW(g, hot, er * 0.12 * k); }
+      else if (L.k === 'low') { ell(g, lx, ly + er * 0.45, er * 0.32 * k, er * 0.22 * k); fillC(g, col); ell(g, lx, ly + er * 0.47, er * 0.13 * k, er * 0.09 * k); fillC(g, hot); }
+      else if (L.k === 'slit') { g.save(); g.translate(lx, ly); g.rotate(s * 0.45); ell(g, 0, 0, er * 0.62 * k, er * 0.16 * k); fillC(g, col); ell(g, 0, 0, er * 0.4 * k, er * 0.06 * k); fillC(g, hot); g.restore(); }
+      else if (L.k === 'ring') { circ(g, lx, ly, er * 0.55 * k); strokeW(g, col, er * 0.14); circ(g, lx, ly, er * 0.14 * k); fillC(g, hot); }
+      else if (L.k === 'side') { var ox = er * 0.38 * (s < 0 ? 1 : 1), oy = -er * 0.3; circ(g, lx + ox, ly + oy, er * 0.32 * k); fillC(g, col); circ(g, lx + ox, ly + oy, er * 0.13 * k); fillC(g, hot); }
+      else if (L.k === 'pin') { circ(g, lx, ly, er * 0.12 * k); fillC(g, hot); if (C.m >= 1) for (j = 0; j < 2; j++) { circ(g, lx, ly, er * (0.4 + j * 0.25)); strokeW(g, A(gc, 0.5 - j * 0.2), 1.2 * u); } }
+      else { ell(g, lx, ly + er * 0.08, er * 0.75 * k, er * 0.08 * k); fillC(g, col); ell(g, lx, ly + er * 0.08, er * 0.45 * k, er * 0.035 * k); fillC(g, hot); }
+      g.restore();
+      if (C.l >= 1) K.glow(g, lx, ly + (L.k === 'low' ? er * 0.4 : 0), r * (0.1 + gl * 0.12) * L.s, gc, 0.2 + gl * 0.4);
+    }
+    // 小小的钩喙
+    var bf = function (g2) { g2.beginPath(); g2.moveTo(cx - r * 0.035, ey - r * 0.03); g2.bezierCurveTo(cx - r * 0.05, ey + r * 0.05, cx - r * 0.025, H.noseY + r * 0.02, cx + r * 0.005, H.noseY + r * 0.06); g2.bezierCurveTo(cx + r * 0.03, H.noseY + r * 0.0, cx + r * 0.05, ey + r * 0.04, cx + r * 0.035, ey - r * 0.03); g2.quadraticCurveTo(cx, ey - r * 0.05, cx - r * 0.035, ey - r * 0.03); g2.closePath(); };
+    piece(C, g, { f: bf, fill: '#c8b898', sh: function (g2) { g2.fillStyle = K.lin(g2, cx - r * 0.05, 0, cx + r * 0.05, 0, [A('#fff8e0', C.l >= 1 ? 0.7 : 0.3), A('#c8b898', 0), A('#3a2a18', 0.6)]); g2.fillRect(cx - r * 0.06, ey - r * 0.06, r * 0.12, r * 0.25); }, ln: '#2a1a0c', lw: 1.1 * u, ow: 1.8 * u });
+    // 额前的旧站徽
+    var bx = cx, by = top + r * 0.045, bR = r * (H.chibi ? 0.05 : 0.045);
+    circ(g, bx, by, bR * 1.25); fillC(g, '#2a1a10');
+    railEmblem(C, g, bx, by, bR * 0.9, u, '#b89848');
+    if (C.l >= 1 && C.m >= 1) { g.save(); g.globalCompositeOperation = 'source-atop'; circ(g, bx + bR * 0.3, by + bR * 0.2, bR * 0.5); fillC(g, A('#3a5a3a', 0.25)); g.restore(); }
+    // 兜帽的阴影：dark 深压到眼下、angry 压到眉线、sad 偏一侧
+    var shd = name === 'dark' ? 0.78 : name === 'angry' ? 0.5 : name === 'sad' ? 0.35 : name === 'shock' ? 0.15 : 0.25, depth = name === 'dark' ? ey + r * 0.08 : name === 'angry' ? ey - r * 0.04 : ey - r * 0.1;
+    g.save(); mf(g); g.clip();
+    g.fillStyle = K.lin(g, 0, top - r * 0.1, 0, depth, [[0, A('#080406', shd)], [0.7, A('#080406', shd * 0.6)], [1, A('#080406', 0)]]); g.fillRect(cx - r, top - r * 0.2, r * 2, depth - top + r * 0.2);
+    if (name === 'sad') { g.fillStyle = K.lin(g, cx - fw, 0, cx + fw, 0, [A('#080406', 0), A('#080406', 0.35)]); g.fillRect(cx - r, top, r * 2, r); }
+    if (name === 'surprise' || name === 'shock') { g.fillStyle = K.rad(g, cx, ey, r * 0.05, r * 0.5, [A(gc, 0.1), A(gc, 0)]); g.fillRect(cx - r, top, r * 2, r); }
+    g.restore();
+    // 再补一次眼里的光（被阴影压暗后仍要亮）
+    if (C.l >= 1) { g.save(); g.globalCompositeOperation = 'lighter'; for (s = -1; s <= 1; s += 2) { var gx = cx + s * ex, gy = ey + (L.k === 'low' ? er * 0.45 : L.k === 'side' ? -er * 0.3 : 0) ; g.fillStyle = K.rad(g, gx, gy, 0, er * 0.6, [A(gc, 0.35 * gl), A(gc, 0)]); g.fillRect(gx - er, gy - er, er * 2, er * 2); } g.restore(); }
+  } };
+
+
   /* ====================== 配置解析 ====================== */
   var NEUTRAL = { sex: 'm', age: 30, height: 170, skin: '#dccabe', hair: { style: 'short', color: '#4a4a56' }, eyes: { shape: 'round', color: '#505064' },
     outfit: { k: 'shirt', c: '#70747e' }, _placeholder: 1 };
@@ -3750,6 +4516,7 @@
     var bw = r * (cf.sex === 'm' ? 0.44 : 0.38) * (1 + (cf.build || 0) * 0.15) * (kid ? 0.9 : 1);
     var neckY = H.C - r * 0.04, shY = H.C + r * 0.1, hipY = H.C + L * (kid ? 0.45 : 0.44), ankY = feet - r * 0.08;
     var S = { r: r, u: H.u, cx: cx, ny: neckY, nw: r * 0.1, shY: shY, sw: bw, bw: bw * 1.05, aw: r * 0.16, bot: hipY, H: H };
+    var G3 = { cx: cx, bw: bw, shY: shY, hipY: hipY, neckY: neckY, feet: feet, r: r };
     // 接触阴影
     if (C.l >= 1) K.contact(g, cx, feet, r * 0.6, r * 0.12, 0.35);
     var hd = buildHair(C, cf, H), hp = hairPal(cf.hair.color, cf.hair.hl2);
@@ -3813,6 +4580,7 @@
       if (/chef/.test(cf.outfit.k)) { g2.fillStyle = o.c2 || '#c84030'; g2.beginPath(); g2.moveTo(cx - S.nw * 1.4, neckY); g2.lineTo(cx + S.nw * 1.4, neckY); g2.lineTo(cx, neckY + r * 0.15); g2.closePath(); g2.fill(); }
       if (/parka/.test(cf.outfit.k)) { g2.beginPath(); g2.moveTo(cx, neckY); g2.lineTo(cx, hipY + r); strokeW(g2, tp.ln, 1.2 * u); }
     }, ln: tp.ln, lw: 1 * u, ow: 1.6 * u });
+    if (oc.spr) oc.spr(C, gb, S, o, cf, G3);
     // 手
     var hc = cf._gloveC || (skinArms ? sp.b : sp.b), hpal = cf._gloveC ? pal(hc) : { b: sp.b, ln: sp.ln, s: sp.s };
     for (var sh2 = -1; sh2 <= 1; sh2 += 2) { circ(gb, cx + sh2 * bw * 1.13, hipY + r * 0.07, r * 0.085); fillC(gb, hpal.b); strokeW(gb, hpal.ln, 1 * u); }
@@ -3823,6 +4591,7 @@
       if (ak === 'scarf') { var scp = pal(acs[q].c || '#a8a090'); rrect(gb, cx - S.nw * 2.2, neckY - r * 0.04, S.nw * 4.4, r * 0.12, r * 0.05); fillC(gb, scp.b); strokeW(gb, scp.ln, 1 * u); gb.fillStyle = scp.b; gb.fillRect(cx + S.nw * 0.6, neckY, r * 0.1, r * 0.55); gb.strokeStyle = scp.ln; gb.strokeRect(cx + S.nw * 0.6, neckY, r * 0.1, r * 0.55); }
       if (ak === 'towel' || ak === 'towel_neck') { gb.fillStyle = '#f4f2ec'; gb.fillRect(cx - S.nw * 2, neckY - r * 0.02, S.nw * 1.1, r * 0.4); gb.fillRect(cx + S.nw * 0.9, neckY - r * 0.02, S.nw * 1.1, r * 0.4); }
       if (ak === 'camera') { rrect(gb, cx - r * 0.12, shY + r * 0.25, r * 0.24, r * 0.14, r * 0.03); fillC(gb, '#2a2a30'); circ(gb, cx, shY + r * 0.32, r * 0.05); fillC(gb, '#101014'); }
+      if (ACC[ak] && ACC[ak].spr) ACC[ak].spr(C, gb, S, acs[q], cf, G3);
       if (ak === 'violin_strap') { gb.beginPath(); gb.moveTo(cx - bw * 0.8, shY); gb.lineTo(cx + bw * 0.8, hipY); strokeW(gb, '#3a2a30', r * 0.05); }
     }
     lend(C);
@@ -3844,6 +4613,7 @@
     if (hk === 'doll') { circ(ga, cx, shY + r * 0.42, r * 0.11); fillC(ga, '#fbeee6'); strokeW(ga, '#8a5048', 1 * u); ga.beginPath(); ga.arc(cx, shY + r * 0.4, r * 0.12, PI, 0); fillC(ga, '#141018'); rrect(ga, cx - r * 0.1, shY + r * 0.5, r * 0.2, r * 0.2, r * 0.04); fillC(ga, '#b02838'); }
     if (hk === 'notebook') { ga.save(); ga.translate(cx + bw * 1.1, hipY - r * 0.05); ga.rotate(-0.2); rrect(ga, -r * 0.08, -r * 0.12, r * 0.16, r * 0.22, r * 0.02); fillC(ga, cf.hold.c || '#b02838'); strokeW(ga, '#4a1018', 1 * u); ga.restore(); }
     if (hk === 'cards') { for (var cc = 0; cc < 3; cc++) { ga.save(); ga.translate(cx + bw * 1.15, hipY - r * 0.02); ga.rotate(-0.4 + cc * 0.3); rrect(ga, -r * 0.05, -r * 0.16, r * 0.1, r * 0.14, r * 0.01); fillC(ga, '#fbfaf6'); strokeW(ga, '#5a5a70', 0.8 * u); ga.restore(); } }
+    if (hk && SPR_HOLD[hk]) SPR_HOLD[hk](C, ga, S, cf.hold, cf, G3);
     lend(C);
   }
 

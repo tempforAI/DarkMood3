@@ -81,7 +81,7 @@
     });
     // 人物
     people.forEach(function (p) {
-      var key = f.id + ':' + p.char;
+      var key = f.id + ':' + f.place + ':' + p.char;   // 同一人物在不同地点各算一次（第三部：导览中大泽在多个地点各讲一段）
       var b = el('button', 'person' + (St.s.talked[key] ? ' talked' : ''), L);
       var x = (p.x || 240);
       b.style.left = ((x - 16) * 2) + 'px'; b.style.top = ((236 - 64) * 2) + 'px';
@@ -108,7 +108,7 @@
         if (sp.anchor && anchors[sp.anchor]) { var a = anchors[sp.anchor]; x = a[0] + a[2] / 2; y = a[1] + a[3] / 2; } else { x = sp.x || 240; y = sp.y || 135; }
         if (!St.s.visited[f.id + ':' + pl + ':' + (sp.anchor || (x + ',' + y))]) ok = false;
       });
-      ((def.people && def.people[pl]) || []).forEach(function (p) { if (!St.s.talked[f.id + ':' + p.char]) ok = false; });
+      ((def.people && def.people[pl]) || []).forEach(function (p) { if (!St.s.talked[f.id + ':' + pl + ':' + p.char]) ok = false; });
     });
     return ok;
   }

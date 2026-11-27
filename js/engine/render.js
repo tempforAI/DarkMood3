@@ -421,13 +421,15 @@
 
   function drawPano() {
     var bg = Core.art.bg(DM.GAME.trialBg || 'judgment');
+    // 作品可设 trialMirrorText：另一半用画好的镜像版（文字不反），否则直接水平翻转
+    var bgM = DM.GAME.trialMirrorText && Core.isHD() ? Core.art.bg(DM.GAME.trialBg, 'mirror') : null;
     var o = ((Math.round(v.pan) - 960) % W2 + W2) % W2;
     for (var sh = -W2; sh <= W2; sh += W2) {
       var xa = sh - o, xb = sh + W - o;
       if (xa < W && xa + W > 0) g.drawImage(bg, 0, 0, bg.width, bg.height, xa, 0, W, H);
       if (xb < W && xb + W > 0) {
-        g.save(); g.translate(xb + W, 0); g.scale(-1, 1);
-        g.drawImage(bg, 0, 0, bg.width, bg.height, 0, 0, W, H); g.restore();
+        if (bgM) g.drawImage(bgM, 0, 0, bgM.width, bgM.height, xb, 0, W, H);
+        else { g.save(); g.translate(xb + W, 0); g.scale(-1, 1); g.drawImage(bg, 0, 0, bg.width, bg.height, 0, 0, W, H); g.restore(); }
       }
     }
     var gr = g.createLinearGradient(0, 600, 0, H);

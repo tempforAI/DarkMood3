@@ -13,7 +13,7 @@
     mapTitle: '雾笛半岛',
     hpName: '信念',
     judgeId: 'owl',                    // 审判中「广播」发言者（背后显示红色光晕）
-    trialBg: 'waiting_room',           // 审判全景使用的背景（候车室）
+    trialBg: 'waiting_room', trialMirrorText: true,           // 审判全景使用的背景（候车室）
     chapters: ['prologue', 'ch1', 'ch2', 'ch3', 'ch4', 'ch5'],
     chapterNames: {
       prologue: '序章 最后的夜行列车', ch1: '第一章 转车台之夜', ch2: '第二章 圣诞蛋糕之毒', ch3: '第三章 雾笛之声',

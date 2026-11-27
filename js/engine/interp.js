@@ -325,6 +325,9 @@
     UI.resetAll();
     St.s = JSON.parse(JSON.stringify(snap.s));
     var need = [St.s.chapter];
+    // 前面各章也一起载入：手账与「出示」会用到前面章节的证据（第三部终章要出示序章的明信片）
+    var ord = St.CHAPTER_ORDER || [], ci = ord.indexOf(St.s.chapter);
+    for (var pi = 0; pi < ci; pi++) need.push(ord[pi]);
     St.s.stack.forEach(function (f) { if (f.prog && f.prog !== 'ft') need.push(f.prog); });
     if (St.s.prog !== 'ft') need.push(St.s.prog);
     return Promise.all(need.filter(function (v, i, arr) { return arr.indexOf(v) === i; }).map(I.loadChapter)).then(function () {

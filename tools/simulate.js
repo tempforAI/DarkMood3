@@ -21,7 +21,7 @@ var chapters = {}, ft = null;
 DM.registerChapter = function (c) { chapters[c.id] = c; };
 DM.registerFreetime = function (f) { ft = f; };
 var chDir = path.join(ROOT, 'js/data/chapters');
-fs.readdirSync(chDir).filter(function (f) { return /\.js$/.test(f); }).forEach(function (f) { require(path.join(chDir, f)); });
+fs.readdirSync(chDir).filter(function (f) { return /\.js$/.test(f); }).forEach(function (f) { try { require(path.join(chDir, f)); } catch (e) { console.log('\x1b[33m载入失败（跳过）\x1b[0m ' + f + '：' + e.message); } });
 require(path.join(ROOT, 'js/data/freetime.js'));
 var progs = {};
 Object.keys(chapters).forEach(function (id) { var p = DM.parseScript(chapters[id].script || '', id); if (p.errors.length) console.log('解析错误', id, p.errors); progs[id] = p; });
@@ -32,6 +32,8 @@ function findEv(id) { for (var c in chapters) if (chapters[c].evidence && chapte
 
 function run(cfg) {
   var S = { chapter: cfg.start, flags: {}, ev: {}, bonds: {}, ft: {}, endings: [] };
+  // 从中间章节开始时，视为前面各章的证据都已持有（--no-carry 关闭）
+  if (!cfg.noCarry) { var k0 = ORDER.indexOf(cfg.start); for (var i0 = 0; i0 < k0; i0++) { var pc = chapters[ORDER[i0]]; if (pc && pc.evidence) Object.keys(pc.evidence).forEach(function (e) { S.ev[e] = 1; }); } }
   (cfg.bond || []).forEach(function (b) { var kv = b.split('='); S.bonds[kv[0]] = +kv[1]; });
   var errors = [], warns = [], log = [], stats = {}, choicesMade = [];
   function st() { return stats[S.chapter] || (stats[S.chapter] = { lines: 0, chars: 0, games: 0, spots: 0, ft: 0 }); }
@@ -191,11 +193,20 @@ function report(name, out, quiet) {
 }
 
 var startCh = args.find(function (a, i) { return !/^--/.test(a) && !/^--/.test(args[i - 1] || ''); }) || ORDER[0];
-var base = { start: startCh, ft: (opt('ft') || '').split(',').filter(Boolean), drop: (opt('drop') || '').split(',').filter(Boolean), bond: (opt('bond') || '').split(',').filter(Boolean), skipOpt: (opt('skip-optional') || '').split(',').filter(Boolean), trace: flagArg('trace'), only: flagArg('only') };
+var base = { start: startCh, ft: (opt('ft') || '').split(',').filter(Boolean), drop: (opt('drop') || '').split(',').filter(Boolean), bond: (opt('bond') || '').split(',').filter(Boolean), skipOpt: (opt('skip-optional') || '').split(',').filter(Boolean), trace: flagArg('trace'), only: flagArg('only'), noCarry: flagArg('no-carry') };
 var nErr = 0;
 if (flagArg('all-endings')) {
   var runs = [['正常路线（偏好 ' + (base.ft.join(',') || '默认') + '）', {}]];
-  Object.keys(DM.ENDINGS).filter(function (k) { return DM.ENDINGS[k].type === 'BE'; }).forEach(function (k) { runs.push(['坏结局 ' + k, { be: k.replace(/^be_/, '') + '_be' }]); });
+  Object.keys(DM.ENDINGS).filter(function (k) { return DM.ENDINGS[k].type === 'BE'; }).forEach(function (k) {
+    var frag = k.replace(/^be_/, '') + '_be';
+    var hasLabel = Object.keys(progs).some(function (c) { return progs[c].ops.some(function (o) { return o.cmd === 'choice' && o.options.some(function (x) { return x.target.indexOf(frag) >= 0; }); }); });
+    if (hasLabel) runs.push(['坏结局 ' + k, { be: frag }]);
+  });
+  // 本作：终章坏结局由缺证据触发；好结局（非真结局）由羁绊不足/缺卡片触发
+  runs.push(['终章缺复制带 → be_ch5', { drop: base.drop.concat(['ch5_vhs_copy']), ft: ['rin', 'sayo'] }]);
+  runs.push(['羁绊偏向别人 → he_ch5', { ft: ['kiryu', 'aoi', 'tsuji', 'osawa', 'hamada'] }]);
+  runs.push(['缺卡片 → he_ch5', { drop: base.drop.concat(['ch5_card']), ft: ['rin', 'sayo'] }]);
+  runs.push(['专选铃与小夜 → te_ch5', { ft: ['rin', 'sayo'] }]);
   var reached = {};
   runs.forEach(function (r) {
     var cfg = Object.assign({}, base, r[1]);
