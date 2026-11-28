@@ -1450,7 +1450,7 @@
   function ttEll(g, o, rho, dy) { K.ellipse(g, o.cx, o.cy + (dy || 0), o.rx * rho, o.ry * rho); }
 
   function turntable(g, q, o) {
-    var vs = o.rx / 9, dep = 1.2 * vs * 0.92, i, n;
+    var vs = o.rx / 9, dep = 1.2 * vs * (o.depK || 1.15), i, n;
     // 坑缘的混凝土压顶（外圈），上面积雪
     ttEll(g, o, 1.07); fillP(g, '#8a8c92');
     ttEll(g, o, 1.07); grain(g, q, 'noise', 0.4, 128);
@@ -1463,6 +1463,12 @@
     paint(g, q, '#6e7078', 'noise', 0.5, 96, 1, 2);
     g.beginPath(); ellArc(g, o.cx, o.cy, o.rx, o.ry, 0, PI, TAU); ellArc(g, o.cx, o.cy + dep, o.rx, o.ry, 0, TAU, PI, true); g.closePath();
     shadeLin(g, 0, o.cy - o.ry, 0, o.cy - o.ry + dep, ['rgba(0,0,0,0.05)', 'rgba(0,0,10,0.5)']);
+    if (q.model >= 1) {
+      g.beginPath(); n = K.byModel(q, 0, 14, 22);
+      for (i = 1; i < n; i++) { var aw = PI + PI * i / n, wx = o.cx + o.rx * Math.cos(aw), wy = o.cy + o.ry * Math.sin(aw); g.moveTo(wx, wy); g.lineTo(wx, wy + dep); }
+      strokeP(g, 'rgba(30,32,44,0.35)', Math.max(1, vs * 0.04));
+    }
+    g.beginPath(); ellArc(g, o.cx, o.cy + vs * 0.12, o.rx, o.ry, 0, PI, TAU); strokeP(g, 'rgba(230,234,242,0.55)', Math.max(1.5, vs * 0.06));
     // 坑底（积雪 + 碎石），圆形轨道（环轨），中心枢轴
     g.beginPath(); ellArc(g, o.cx, o.cy + dep, o.rx, o.ry, 0, 0, TAU); g.rect(o.cx - o.rx - 10, o.cy + dep, o.rx * 2 + 20, o.ry * 2);
     var floorG = K.lin(g, 0, o.cy + dep - o.ry, 0, o.cy + dep + o.ry, ['#9aa2b6', '#c4cad8']);
@@ -1472,6 +1478,10 @@
     ttEll(g, o, 0.94, dep); strokeP(g, '#4a4440', Math.max(2, vs * 0.12));
     ttEll(g, o, 0.94, dep - 1.5); strokeP(g, 'rgba(210,214,224,0.75)', Math.max(1, vs * 0.04));
     K.ellipse(g, o.cx, o.cy + dep, o.rx * 0.06, o.ry * 0.06); fillP(g, '#3a3634');
+    // 近侧坑壁投在坑底的阴影（月牙）：坑底比地面低
+    g.save(); ttEll(g, o, 1.0); g.rect(o.cx - o.rx - 20, o.cy - o.ry - dep - 20, o.rx * 2 + 40, o.ry * 2 + dep * 2 + 40);
+    K.ellipse(g, o.cx, o.cy - dep * 0.55, o.rx * 1.02, o.ry * 1.02); g.clip('evenodd');
+    ttEll(g, o, 1.0); fillP(g, 'rgba(18,20,36,0.42)'); g.restore();
     // 坑壁的上缘阴影
     if (q.light >= 1) { g.beginPath(); ellArc(g, o.cx, o.cy, o.rx, o.ry, 0, 0, PI); strokeP(g, 'rgba(20,24,40,0.35)', vs * 0.5); }
     g.restore();
@@ -1481,6 +1491,7 @@
     // ---------------- 桥 ----------------
     var hw = 1.6, gd = 1.0, tEnd = 0.985;
     var c = Math.cos(o.ang), s = Math.sin(o.ang), nearL = (c >= 0 ? -1 : 1) * hw;   // 朝向镜头的那一侧
+    g.save(); ttEll(g, o, 1.0); g.clip();
     // 桥下的投影（坑底）
     if (q.light >= 1) { g.save(); ttEll(g, o, 1.0, dep); g.clip(); ttPoly(g, o, [-tEnd, -hw - 0.6, -1.2, tEnd, -hw - 0.6, -1.2, tEnd, hw + 0.6, -1.2, -tEnd, hw + 0.6, -1.2]); fillP(g, 'rgba(30,34,60,0.35)'); g.restore(); }
     // 主梁（近侧的侧面）：中间深、两端浅
@@ -1496,6 +1507,11 @@
       strokeP(g, 'rgba(20,28,24,0.7)', Math.max(1.5, vs * 0.08));
       var top0 = ttB(o, -tEnd, nearL, -0.1), top1 = ttB(o, tEnd, nearL, -0.1); g.beginPath(); g.moveTo(top0[0], top0[1]); g.lineTo(top1[0], top1[1]); strokeP(g, 'rgba(160,180,170,0.35)', Math.max(1, vs * 0.04));
     }
+    // 两端的端梁（带锁定销孔）
+    for (i = -1; i <= 1; i += 2) {
+      ttPoly(g, o, [i * tEnd, -hw, 0, i * tEnd, hw, 0, i * tEnd, hw, -0.5, i * tEnd, -hw, -0.5]); fillP(g, '#2e3a34');
+    }
+    g.restore();
     // 桥面（木板 + 两条钢轨），积雪
     ttPoly(g, o, [-tEnd, -hw, 0, tEnd, -hw, 0, tEnd, hw, 0, -tEnd, hw, 0]); paint(g, q, '#5a4a3c', 'wood', 0.45, 64);
     ttPoly(g, o, [-tEnd, -hw * 0.95, 0, tEnd, -hw * 0.95, 0, tEnd, hw * 0.95, 0, -tEnd, hw * 0.95, 0]); fillP(g, K.rgba(SN.base, o.snow === undefined ? 0.6 : o.snow));
@@ -1504,10 +1520,6 @@
       var r0 = ttB(o, -tEnd, rl[i], 0.05), r1 = ttB(o, tEnd, rl[i], 0.05);
       g.beginPath(); g.moveTo(r0[0], r0[1]); g.lineTo(r1[0], r1[1]); strokeP(g, '#3a3230', Math.max(2, vs * 0.12));
       g.beginPath(); g.moveTo(r0[0], r0[1] - 1); g.lineTo(r1[0], r1[1] - 1); strokeP(g, 'rgba(210,216,228,0.8)', Math.max(1, vs * 0.04));
-    }
-    // 两端的端梁（带锁定销孔）
-    for (i = -1; i <= 1; i += 2) {
-      ttPoly(g, o, [i * tEnd, -hw, 0, i * tEnd, hw, 0, i * tEnd, hw, -0.5, i * tEnd, -hw, -0.5]); fillP(g, '#2e3a34');
     }
     // 栏杆（远侧先画，近侧后画）
     var hr = 1.05, posts = K.byModel(q, 6, 10, 14), cab = o.cabin !== false;
@@ -1851,7 +1863,7 @@
    * 转车台 turntable（近景，地平线 y≈470）
    * 左：扇形车库的一扇大门；中：圆坑、钢桥（桥栏的彩灯）、桥北端（右）的操纵小屋；左端坑边的锁定销。
    * ================================================================= */
-  var TT_O = { cx: 960, cy: 702, rx: 800, ry: 92, ang: 0.63, cabT0: 0.40, cabT1: 0.74, cabH: 2.9, winY0: 1.8, winY1: 2.55 };
+  var TT_O = { cx: 960, cy: 772, rx: 800, ry: 168, ang: 0.63, cabT0: 0.40, cabT1: 0.74, cabH: 2.9, winY0: 1.8, winY1: 2.55 };
 
   function drawTurntable(g, q, v) {
     var i;
@@ -1886,7 +1898,7 @@
     var r = turntable(g, q, to);
     // 锁定销（桥南端旁的坑边）
     var pe = ttB(TT_O, -1.0, 2.6, 0);
-    ttPin(g, q, 300, 742, 1.25, true);
+    ttPin(g, q, 336, 932, 1.3, true);
     void pe; void r;
     // 坑边前景的雪埂与脚印
     if (q.model >= 1) {
